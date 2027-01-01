@@ -1,0 +1,106 @@
+@media(min-width:1550px) {
+  .canvas { padding-top:34px }
+  .sheet { max-width:590px; padding:36px }
+  .source-inner { padding-top:42px }
+}
+@media(max-width:1240px) {
+  .edit-bar { padding-inline:12px }
+  .tools { gap:0 }
+  .tools i { margin:0 4px }
+  .tools .icon { width:29px }
+  .tools .heading { width:37px }
+  .canvas { padding-inline:26px }
+  .sheet { padding:26px }
+  .preview-bar { gap:6px; padding-inline:18px }
+}
+@media(max-width:1060px) {
+  .editor-pane .focus { display:none }
+  .tools { width:100%; justify-content:space-between }
+  .tools .icon { width:27px }
+  .tools i { margin-inline:2px }
+  .tools .heading { width:34px }
+  .topbar { min-height:65px; padding-inline:18px; gap:13px }
+  .top-actions { gap:8px }
+  .preview-bar .pane-title { font-size:13px }
+  .canvas { padding:18px }
+  .sheet { padding:24px }
+  .focus { display:none }
+}
+@media(max-width:930px) {
+  .language-menu .plain { padding-inline:4px }
+  .language-menu .plain span,.language-menu .plain svg:last-child { display:none }
+  .pane-title .long { display:none }
+  .preview-bar { padding-inline:12px; gap:4px }
+  .editor-pane .tools .icon:last-child { display:none }
+  .source-inner { padding-right:20px; --edge:34px }
+  .sheet { padding:21px }
+  .sheet > h1 { font-size:23px }
+  .topbar .saved span { display:none }
+}
+@media(max-width:820px) {
+  .split { grid-template-columns:1fr }
+  .studio:not(.show-preview) .preview-pane,.studio.show-preview .editor-pane,.sync,.saved,.focus { display:none }
+  .editor-pane { border:0 }
+  .show-preview .preview-pane { display:flex }
+  .mode { display:flex; gap:22px; align-items:center; padding:0 20px; height:43px; flex:none; border-bottom:1px solid var(--line) }
+  .mode button { line-height:42px; font-size:13px; color:var(--soft); border-bottom:2px solid transparent }
+  .mode button[aria-pressed=true] { color:var(--dark-green); border-color:var(--green); font-weight:600 }
+  .bar { height:48px }
+  .edit-bar { padding-inline:10px }
+  .editor-pane .tools .icon:last-child { display:flex }
+  .tools .icon { width:32px }
+  .tools i { margin-inline:4px }
+  .tools .heading { width:40px }
+  .topbar { padding-inline:16px; gap:10px }
+  .top-actions > i { display:none }
+  .status { padding:0 17px; gap:13px; height:34px }
+  .reading { margin-left:auto }
+  .source-inner { padding-top:25px; --edge:42px; padding-right:26px }
+  .article-title { font-size:26px }
+  .metadata { padding-bottom:18px }
+  .markdown { margin-top:16px }
+  .brand { font-size:21px; gap:8px }
+  .brand img { width:31px; height:31px }
+}
+@media(max-width:740px) {
+  .long,.topbar > i { display:none }
+  .topbar { padding:0 13px; gap:8px; min-height:60px }
+  .top-actions { gap:7px }
+  .btn { height:34px; padding:0 10px; gap:6px; font-size:12.5px }
+  .settings-btn { width:28px }
+  .settings-btn svg { width:18px }
+  .tools { justify-content:flex-start; gap:3px }
+  .byline input { max-width:35vw }
+}
+@media(max-width:510px) {
+  .language-menu .menu { right:-54px }
+  .language-menu .plain { padding-inline:3px }
+  .source-inner { --edge:33px; padding-right:18px }
+  .metadata { margin-left:21px }
+  .article-title { font-size:23px }
+  .canvas { padding:0; background:white }
+  .sheet,.sheet.phone { border:0; border-radius:0; box-shadow:none; padding:23px 20px }
+  .preview-bar .devices { display:none }
+  .markdown { font-size:14px; line-height:1.7 }
+  .markdown .cm-lineNumbers .cm-gutterElement { font-size:10px; line-height:23.8px; padding-right:10px }
+  .dialog-body { padding:19px }
+  .report > div { padding:10px 6px }
+  .report span { font-size:11px }
+}
+@media(max-width:440px) {
+  .topbar { padding-inline:10px; gap:4px }
+  .brand { font-size:19px; gap:5px }
+  .brand img { width:28px; height:28px }
+  .top-actions { gap:4px }
+  .topbar .btn { padding:0 8px; font-size:12px; gap:4px }
+  .push-btn svg { width:17px }
+}
+@media(max-width:375px) {
+  .topbar .ai svg,.topbar .push-btn svg { display:none }
+}
+@media(max-width:340px) {
+  .topbar .brand img { display:none }
+}
+@media(prefers-reduced-motion: reduce) {
+  * { transition:none!important }
+}

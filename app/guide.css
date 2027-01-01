@@ -1,0 +1,42 @@
+.guide-link { font-size:12px; color:#63737e; padding:5px 0 5px 2px; gap:6px }
+.guide-link:hover { color:var(--dark-green) }
+.focused .guide-link { margin-left:auto }
+dialog.guide {
+  margin:0; padding:0; border:0; color:var(--ink); background:white;
+  width:100vw; height:100dvh; max-width:none; max-height:none; overflow:hidden;
+}
+.guide-focus {
+  position:absolute; pointer-events:none; z-index:10; border-radius:10px;
+  box-shadow:0 0 0 2px #fff,0 0 0 5px #20c68d,0 0 0 150vmax #10262e83;
+}
+.guide[data-step=finish]::before { content:""; position:absolute; inset:0; background:#10262e83; z-index:10 }
+.guide .studio :focus { outline:none }
+.guide[data-step=polish] .cm-line:first-child { background:#bef2de; width:fit-content; border-radius:4px }
+.guide[data-step=revert] .cm-line:first-child { color:#057955; font-weight:650 }
+.guide .article img { max-height:42dvh; object-fit:cover; cursor:pointer }
+.guide-card {
+  position:absolute; z-index:11; overflow:auto; padding:20px 21px 17px; border-radius:16px;
+  background:white; box-shadow:0 12px 46px #0c262f2b,0 2px 8px #0a273512;
+}
+.guide-card header,.guide-card footer { display:flex; align-items:center; gap:8px }
+.guide-card header strong { font-size:13px; color:var(--dark-green); font-weight:620 }
+.guide-card header span { margin-left:auto; font-size:12px; color:#60747a; font-variant-numeric:tabular-nums }
+.guide-progress { background:#e5efec; margin:13px 0 17px; height:4px; border-radius:4px; overflow:hidden }
+.guide-progress div { height:100%; background:var(--green); border-radius:inherit; transition:width .2s ease-out }
+.guide-card h2 { font-size:19px; font-weight:670; line-height:1.3; letter-spacing:-.35px }
+.guide-card p { color:#4d6068; font-size:14px; line-height:1.6; margin:7px 0 16px }
+.guide-card footer { justify-content:flex-end; gap:6px }
+.guide-card .skip-guide { margin-left:-7px; margin-right:auto; color:#5b7179; font-size:13px }
+.guide-card .icon { border:1px solid #dce5e5; border-radius:8px }
+.guide-card .btn { height:34px; font-size:13px; padding:0 12px }
+@media (max-width:740px) {
+  .guide-link span { display:none }
+  .status .guide-link { padding-inline:3px }
+}
+@media (max-width:510px), (max-height:540px) {
+  .guide-card { padding:14px 16px 12px; border-radius:13px }
+  .guide-card h2 { font-size:17px }
+  .guide-card p { font-size:13px; margin:5px 0 11px; line-height:1.5 }
+  .guide-progress { margin:10px 0 12px }
+  .guide-card .btn { padding:0 9px }
+}

@@ -1,0 +1,14 @@
+node_modules/
+.next/
+out/
+.vercel/
+.env*
+*.tsbuildinfo
+next-env.d.ts
+*.log
+.test-output/
+Inkflow*.zip
+*.inkflow.json
+*.inkflow-library.json
+.DS_Store
+Thumbs.db
