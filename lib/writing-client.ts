@@ -1,14 +1,14 @@
-import { chatBody, chatText, configured, parseArticle, providerBase, resolveModel, textModels, type Brief, type WriterSettings } from "./providers";
+import { chatBody, chatText, configured, parseArticle, providerBase, resolveModel, textModels, imageModels, type Brief, type WriterSettings } from "./providers";
 import { renderArticle } from "./markdown";
 
-async function call(writer: WriterSettings, signal: AbortSignal, brief?: Brief) {
+async function call(writer: WriterSettings, signal: AbortSignal, brief?: Brief, images = false) {
   const { provider, accounts } = writer;
   const account = accounts[provider];
   if (!configured(provider, account)) throw new Error("Set up the writing provider first.");
   const base = providerBase(provider, account.base);
   const direct = provider === "custom";
   const url = direct ? base + (brief ? "/chat/completions" : "/models") : (brief ? "/api/generate" : "/api/models");
-  const payload = direct ? (brief && chatBody(brief)) : { provider, base, ...brief };
+  const payload = direct ? (brief && chatBody(brief)) : { provider, base, ...brief, ...(images && { images:true }) };
   const headers: Record<string,string> = {};
   if (account.key) headers.Authorization = "Bearer " + account.key;
   if (payload) headers["Content-Type"] = "application/json";
@@ -29,11 +29,17 @@ async function call(writer: WriterSettings, signal: AbortSignal, brief?: Brief) 
   return data;
 }
 
-export async function fetchModels(writer: WriterSettings, signal: AbortSignal): Promise<string[]> {
-  const data = await call(writer, signal);
-  if (writer.provider === "custom" && Array.isArray(data.data)) return textModels(data.data);
-  if (Array.isArray(data.models)) return textModels(data.models);
-  throw new Error("Cannot load models. Check the endpoint and permissions, then refresh.");
+export async function fetchCatalog(writer: WriterSettings, signal: AbortSignal, images = false) {
+  const data = await call(writer, signal, undefined, images);
+  const direct = writer.provider === "custom";
+  const rows = direct && Array.isArray(data.data) ? data.data : data.models;
+  if (!Array.isArray(rows)) throw new Error("Cannot load models. Check the endpoint and permissions, then refresh.");
+  const ids = images ? imageModels(rows, writer.provider) : textModels(rows);
+  return {ids, preset:!direct && data.preset === true};
+}
+
+export async function fetchModels(writer: WriterSettings, signal: AbortSignal, images = false) {
+  return (await fetchCatalog(writer, signal, images)).ids;
 }
 
 export async function writeArticle(writer: WriterSettings, brief: Brief, signal: AbortSignal) {

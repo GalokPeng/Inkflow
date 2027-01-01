@@ -1,7 +1,7 @@
 import { test, beforeEach, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { POST } from "../app/api/[action]/route";
-import { defaultWriter, parseArticle, providerBase, resolveModel, type Brief, type WriterSettings } from "../lib/providers";
+import { defaultWriter, hostedProviders, parseArticle, providerBase, resolveModel, type Brief, type WriterSettings } from "../lib/providers";
 import { defaults, normalize } from "../lib/settings";
 import { newDraft, type Draft } from "../lib/types";
 import { manual, runWorkflow } from "../lib/workflow";
@@ -94,9 +94,35 @@ test("Tencent TokenHub excludes offline models and rejects truncated output", as
   assert.equal((await route("tencent","generate")).status,502);
 });
 
+test("ByteDance and Z.AI send selected text models to the correct region and exclude visual models", async () => {
+  const ids = ["doubao-seed-2-1-pro","glm-4.7"];
+  for (const [provider,base] of [
+    ["byte","https://ark.cn-beijing.volces.com/api/v3"],
+    ["zai","https://open.bigmodel.cn/api/paas/v4"],
+    ["zai","https://api.z.ai/api/paas/v4"],
+  ] as const) {
+    const id = ids[provider === "byte" ? 0 : 1];
+    replies.push({data:[{id},{id:"paint",domain:"ImageGeneration"},{id:"doubao-seedream-4-5"},{id:"glm-image"},{id:"cogview-4"}]},chat);
+    assert.deepEqual(await (await route(provider,"models",base)).json(),{models:[id]});
+    assert.deepEqual(await (await route(provider,"generate",base)).json(),{text});
+    assert.equal(calls.at(-2)?.url,base+"/models");
+    assert.equal(calls.at(-1)?.url,base+"/chat/completions");
+    assert.equal(calls.at(-1)?.headers.get("authorization"),"Bearer write-key");
+  }
+  assert.equal((await route("zai","models","https://open.bigmodel.cn.other.test")).status,400);
+});
+
+test("only a missing catalog offers presets, never provider authorization or rate errors",async()=>{
+  replies.push(new Response(null,{status:404}),new Response(null,{status:401}),new Response(null,{status:429}));
+  const result = await (await route("zai")).json();
+  assert.ok(result.preset && result.models.includes("glm-4.7"));
+  assert.equal((await route("zai")).status,502);
+  assert.equal((await route("zai")).status,502);
+});
+
 test("editing instructions reach every official provider without the full-article prompt", async () => {
   const payload = { ...brief, polish:"concise", direction:"保留数字", prompt:"这次有五次机会。" };
-  for (const provider of ["openai","anthropic","tencent","qwen"] as const) {
+  for (const provider of hostedProviders) {
     replies.push({ ...chat, output:[{content:[{type:"output_text",text}]}], content:[{type:"text",text}], stop_reason:"end_turn" });
     const req = new Request("https://example.test/api/generate", {
       method:"POST", headers:{authorization:"Bearer test","Content-Type":"application/json"},

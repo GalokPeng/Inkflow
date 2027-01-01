@@ -1,20 +1,21 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, ArrowRight, Check, CircleAlert, CircleCheck, ImagePlus, LoaderCircle, Settings, X } from "lucide-react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { ArrowRight, Check, CircleAlert, CircleCheck, ImagePlus, LoaderCircle, Settings, X } from "lucide-react";
 import { imageName, readImage } from "@/lib/browser";
-import { configured, type Brief, type Provider } from "@/lib/providers";
+import { configured, names, type Brief } from "@/lib/providers";
 import { newDraft, type Draft } from "@/lib/types";
 import type { StudioSettings } from "@/lib/settings";
 import { manual, missingForAuto, runWorkflow, type Step } from "@/lib/workflow";
 import { useLanguage } from "./language";
-import SettingsForm, { ProviderChoice } from "./settings";
-import Models, { useModelCatalog } from "./models";
+import type { SettingsTab } from "./settings";
+import { imagesConfigured } from "@/lib/illustrations";
+import { useModelCatalog } from "./models";
 
 type Props = {
   settings: StudioSettings;
-  readError: boolean;
-  persist: (value: StudioSettings | null) => Promise<StudioSettings>;
+  visible:boolean;
+  configure:(tab:SettingsTab)=>void;
   setBusy: (busy: boolean) => void;
   draft: Draft;
   saveArticle: (article: Draft) => Promise<void>;
@@ -30,15 +31,13 @@ const actions = {
   publish: "Confirm public release", status: "Refresh publish status",
 };
 const progress = {
-  write: "Writing article…", check: "Checking with Zhuque…", draft: "Preparing images…",
+  illustrate:"Generating image…", write: "Writing article…", check: "Checking with Zhuque…", draft: "Preparing images…",
   publish: "Submitting for publication…", status: "Checking publication status…",
 };
 
-export default function Writer({ settings, readError, persist, draft, saveArticle, accountChange, setBusy, report, close }: Props) {
+export default function Writer({ settings, visible, configure, draft, saveArticle, accountChange, setBusy, report, close }: Props) {
   const { t, zh } = useLanguage();
-  const [tab, setTab] = useState<"writing" | "integrations" | null>(null);
-  const [provider, setProvider] = useState(settings.writer.provider);
-  const [model, setModel] = useState(settings.writer.accounts[provider].model);
+  const [illustrate,setIllustrate] = useState(false);
   const [language, setLanguage] = useState<Brief["language"]>(zh ? "zh" : "en");
   const [prompt, setPrompt] = useState("");
   const [author, setAuthor] = useState("");
@@ -50,12 +49,17 @@ export default function Writer({ settings, readError, persist, draft, saveArticl
   const [stopping, setStopping] = useState(false);
   const controller = useRef<AbortController | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  const writer = useMemo(() => ({ ...settings.writer, provider }), [settings.writer, provider]);
+  const {writer} = settings;
+  const {provider} = writer;
   const account = writer.accounts[provider];
   const ready = configured(provider, account);
   const busy = !!activity;
-  const catalog = useModelCatalog(writer, model, ready && !tab && !created && !busy);
+  const catalog = useModelCatalog(writer, account.model, visible && ready && !created && !busy);
   const auto = automation.enabled;
+  // A titled draft can start a manual generation with one click. Automated
+  // publishing always requires an explicit brief.
+  const topic = auto ? "" : draft.title.trim();
+  const brief = prompt.trim() || topic;
   const delivery = created ? draft.delivery : undefined;
   const next: Step = !created ? "write" : !draft.report ? "check" : !delivery ? "draft" : delivery.publishId ? "status" : "publish";
   const active = next === "status" ? 3 : stages.indexOf(next);
@@ -64,6 +68,7 @@ export default function Writer({ settings, readError, persist, draft, saveArticl
   const wrongAccount = delivery && delivery.appId !== settings.appId;
   const coverName = cover?.name || "";
   const missing = next === "write" ? (!ready ? "Set up the writing provider first." :
+      illustrate && !imagesConfigured(settings.images) ? "Set up the image API in Settings." :
       auto ? missingForAuto(settings, coverName) : "")
     : next === "check" ? (!settings.apiKey ? "Set up Zhuque to check this article." : "")
     : wrongAccount ? "Check your WeChat account."
@@ -73,16 +78,14 @@ export default function Writer({ settings, readError, persist, draft, saveArticl
 
   useEffect(() => () => controller.current?.abort(), []);
 
-  function changeProvider(id: Provider) {
-    setProvider(id);
-    setModel(settings.writer.accounts[id].model);
-    setError("");
-  }
+  useEffect(() => {
+    if (!visible) setAutomation(manual);
+  }, [visible]);
 
-  function configure() {
-    setError("");
-    setTab(!created && (!ready || !auto || !missing) ? "writing" : "integrations");
-    setAutomation(manual);
+  function setup() {
+    configure(!created && !ready ? "writing" :
+      !created && illustrate && !imagesConfigured(settings.images) ? "images" :
+      next === "check" || (!created && !settings.apiKey) ? "zhuque" : "wechat");
   }
 
   async function task(message: string, run: () => Promise<void>) {
@@ -103,24 +106,16 @@ export default function Writer({ settings, readError, persist, draft, saveArticl
     }
   }
 
-  function withSelection() {
-    return { ...settings, writer: { provider, accounts: {
-      ...writer.accounts, [provider]: { ...account, model: model.trim() },
-    } } };
-  }
-
   async function start() {
-    if (controller.current || busy || missing || published || (!created && !catalog.resolved)) return;
+    if (controller.current || busy || missing || published || (!created && (!brief || !catalog.resolved))) return;
     const control = new AbortController();
     controller.current = control;
     await task(progress[next], async () => {
-      const config = next === "write" && (provider !== settings.writer.provider || model.trim() !== account.model)
-        ? await persist(withSelection()) : settings;
       let article = created ? draft : { ...newDraft(), theme: draft.theme, layout: draft.layout, author: author.trim() };
-      if (!delivery) article = { ...article, cover: coverName, assets: cover ? { [cover.name]: cover.src } : {} };
+      if (!delivery) article = { ...article, cover: coverName, assets: cover ? { ...article.assets, [cover.name]: cover.src } : article.assets };
       await runWorkflow({
-        start: next, article, settings: config, automation, signal: AbortSignal.any([control.signal, accountChange]),
-        brief: { language, model: catalog.resolved, prompt: prompt.trim() },
+        start: next, article, settings, automation, illustrate, signal: AbortSignal.any([control.signal, accountChange]),
+        brief: { language, model: catalog.resolved, prompt: brief },
         progress: (step, detail) => setActivity(detail || progress[step]),
         checkpoint: async result => {
           try { await saveArticle(result); }
@@ -130,22 +125,6 @@ export default function Writer({ settings, readError, persist, draft, saveArticl
     });
     setAutomation(manual);
   }
-
-  if (tab) return <>
-    <button className="link back" disabled={busy} onClick={() => { setTab(null); setError(""); }}>
-      <ArrowLeft size={15}/>{t("Back to article")}
-    </button>
-    <fieldset disabled={busy}>
-      <SettingsForm initial={created ? settings : withSelection()} readError={readError} initialTab={tab}
-        onSave={value => task("Saving…", async () => {
-          const saved = await persist(value);
-          setProvider(saved.writer.provider);
-          setModel(saved.writer.accounts[saved.writer.provider].model);
-          setTab(null);
-        })}/>
-    </fieldset>
-    {error && <p className="error" role="alert">{t(error)}</p>}
-  </>;
 
   const chooseCover = <div className="writer-cover">
     <input ref={file} type="file" hidden accept="image/jpeg,image/png" onChange={event => {
@@ -173,18 +152,21 @@ export default function Writer({ settings, readError, persist, draft, saveArticl
     </ol>
     <div className="writer-meta">
       <span>{t(created ? "Saved locally" : "Creates a new local draft")}</span>
-      <button type="button" className="link" disabled={busy} onClick={configure}><Settings size={14}/>{t("Settings")}</button>
+      <button type="button" className="link" disabled={busy} onClick={()=>configure(created ? next === "check" ? "zhuque" : "wechat" : "writing")}><Settings size={14}/>{t("Settings")}</button>
     </div>
     <form className="writer-form" onSubmit={e => e.preventDefault()}>
       <fieldset disabled={busy}>
         {!created ? <>
-          <div className="writer-grid">
-            <ProviderChoice value={provider} select={changeProvider}/>
-            {ready ? <Models catalog={catalog} change={setModel}/> :
-              <button type="button" className="btn connect" onClick={configure}>{t("Configure provider")}<ArrowRight size={15}/></button>}
-          </div>
+          {ready && <div className="provider-info">
+            <span>{t(names[provider])} · {catalog.resolved || t(catalog.loading ? "Loading models…" : "Unavailable")}</span>
+            {catalog.error && <p className="error">{t(catalog.error)}</p>}
+            {!catalog.loading && !catalog.error && !catalog.resolved && <p className="error">{t("This model is no longer listed. Choose another model.")}</p>}
+          </div>}
           <label>{t("Article brief")}<small>{prompt.length.toLocaleString()}/12,000</small>
-            <textarea aria-label={t("Article brief")} rows={4} maxLength={12000} required placeholder={t("Describe the topic, audience, length, tone and any source material…")}
+            <textarea aria-label={t("Article brief")} rows={4} maxLength={12000} required={!topic}
+              placeholder={topic ? (zh ? "留空将以当前标题为主题生成文章「" + topic + "」。也可以输入新的写作要求。" :
+                "Leave blank to write about “" + topic + "” or enter a different brief.") :
+                t("Describe the topic, audience, length, tone and any source material…")}
               value={prompt} onChange={e => setPrompt(e.target.value)}/>
           </label>
           <div className="writer-grid article-options">
@@ -198,6 +180,11 @@ export default function Writer({ settings, readError, persist, draft, saveArticl
             </label>
             {chooseCover}
           </div>
+          <label className="illustrate-opening">
+            <input type="checkbox" checked={illustrate} onChange={e=>setIllustrate(e.target.checked)}/>
+            {t("Illustrate the first paragraph")}
+          </label>
+          {illustrate && <p className="muted">{t("One extra image request after writing. The text draft is saved first.")}</p>}
           <div className={"automation" + (auto ? " enabled" : "")}>
             <label>{t("Fully automated")}
               <input type="checkbox" role="switch" checked={auto}
@@ -235,12 +222,12 @@ export default function Writer({ settings, readError, persist, draft, saveArticl
           <p className="muted">{t("Sending to AppID")} <strong>{settings.accountName} {settings.appId}</strong></p>}
         {!busy && missing && <div className="notice">
           <p>{t(missing)}</p>
-          {(ready || created) && <button type="button" className="link" onClick={configure}>{t("Open settings")}</button>}
+          <button type="button" className="link" onClick={setup}>{t("Open settings")}</button>
         </div>}
         {error && <p className="error" role="alert">{t(error)}</p>}
         {!busy && !published && <button type="button" className="btn primary wide"
           onClick={e => { if (e.currentTarget.form?.reportValidity()) void start(); }}
-          disabled={!!missing || (!created && (!prompt.trim() || !catalog.resolved))}>
+          disabled={!!missing || (!created && (!brief || !catalog.resolved))}>
           {t(auto ? "Run & publish" : actions[next])}<ArrowRight size={16}/>
         </button>}
         {created && !busy && <button type="button" className="link" onClick={close}>{t("Open in editor")}</button>}

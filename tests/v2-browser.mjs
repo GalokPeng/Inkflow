@@ -115,7 +115,9 @@ try {
   await dialog.locator(".outline-link").last().click();
   await dialog.waitFor({state:"detached"});
   await click("Settings");
+  await inDialog("Zhuque");
   await field("Zhuque API key").fill("test-check");
+  await inDialog("WeChat Official API");
   await field("Account name").fill("Magazine");
   await field("WeChat AppID").fill("wxOne");
   await field("WeChat AppSecret").fill("only-one");
@@ -128,7 +130,7 @@ try {
   await field("WeChat AppSecret").fill("only-two");
   await field("Active account").selectOption("0");
   assert.equal(await field("WeChat AppSecret").inputValue(),"only-one");
-  await inDialog("Writing APIs");
+  await inDialog("Text to Text API");
   await field("Writing API key").fill("writer-test");
   await inDialog("Save settings");
   await page.reload();
@@ -138,7 +140,7 @@ try {
   assert.equal(await field("WeChat AppID").inputValue(),"wxOne");
   assert.equal(await field("Active account").locator("option").count(),2);
   await inDialog("Close");
-  await click("Writing assistant");
+  await click("AI Assistant");
   await click("Titles");
   await click("Suggest five titles");
   await click("New headline");
@@ -148,8 +150,18 @@ try {
   await click("Send message");
   await button("Insert at cursor").waitFor();
   await shot("v2-chat");
+  assert.ok(await dialog.evaluate(el=>{
+    const footer=el.querySelector(".assistant-section footer");
+    return Math.abs(footer.getBoundingClientRect().bottom-el.getBoundingClientRect().bottom)<26;
+  }),"Chat input stays at the bottom of the sidebar");
+  await page.locator(".cm-content").click();
+  await page.keyboard.press("ControlOrMeta+End");
+  await inDialog("Insert at cursor");
+  assert.match(await page.locator(".cm-content").innerText(),/A better introduction\./);
+  assert.ok(await dialog.isVisible());
+  await click("Undo");
   assert.match(requests.find(r=>r.data.assist==="chat").data.prompt,/Improve the introduction/);
-  await click("Close assistant");
+  await inDialog("Close");
   await click("Zhuque AI Check");
   await inDialog("Run Zhuque check");
   await button("Check again",dialog).waitFor();

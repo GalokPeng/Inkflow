@@ -11,8 +11,8 @@
 .polish-bubble svg,.polish-bubble .revert { color:#95ebca }
 .polish-primary { width:100%; gap:0 }
 .polish-primary button:first-child { flex:1 }
-.polish-primary button:last-child { padding-inline:6px; color:#bdd0cd }
-.polish-primary button:last-child svg { color:inherit }
+.polish-primary button:nth-child(2) { padding-inline:6px; color:#bdd0cd }
+.polish-primary button:nth-child(2) svg { color:inherit }
 .polish-choices { padding:3px }
 .polish-choices > div { gap:0; border-top:1px solid #ffffff21; padding-top:4px }
 .polish-choices button { font-size:12px; padding-inline:7px; flex:1 }
@@ -24,3 +24,4 @@
 @media(prefers-reduced-motion:reduce) {
   .polish-bubble.message,.polish-bubble.done { animation:none }
 }
+.polish-primary .illustrate-selection { margin-left:4px; border-left:1px solid #ffffff30 }

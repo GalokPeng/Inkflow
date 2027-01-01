@@ -12,6 +12,7 @@ import "./drafts.css";
 import "./guide.css";
 import "./polish.css";
 import "./studio.css";
+import "./assistant-sidebar.css";
 
 export const metadata: Metadata = {
   title: "Inkflow · WeChat Markdown Studio",

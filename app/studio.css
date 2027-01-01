@@ -69,38 +69,17 @@
 [data-dark] .dialog .asset-grid img { background:white }
 [data-dark] .markdown .cm-gutters { background:transparent }
 [data-dark] .btn.primary { color:white }
-.split.assisting { grid-template-columns:minmax(0,1fr) clamp(350px,34vw,465px) }
-.assisting .preview-pane { display:none }
-.assistant { display:flex; flex-direction:column; min-height:0; min-width:0; background:white }
-.assistant header { display:flex; align-items:center; height:56px; flex:none; padding:0 18px; gap:8px }
-.assistant header>svg,.assistant-btn { color:#8056b9 }
-.assistant header .icon { margin-left:auto }
-.assistant-thread { padding:14px 20px; line-height:1.7; font-size:14px; overflow-wrap:anywhere }
-.assistant-thread p { white-space:pre-wrap; margin-bottom:12px }
-.assistant-thread .question { margin-top:14px; background:var(--wash); padding:12px 14px; border-radius:12px }
-.assistant-thread .link { font-size:12px }
-.assistant footer { padding:16px 18px; border-top:1px solid var(--line); display:grid; gap:12px }
-.assistant footer small { color:var(--soft); line-height:1.5; font-size:12px }
-.assistant textarea { width:100%; border:1px solid var(--line); border-radius:9px; font-size:14px; padding:11px; resize:vertical; outline-color:var(--green); max-height:22vh }
-.assistant .suggestion { border:1px solid var(--line); border-radius:8px; text-align:left; padding:13px; margin-bottom:9px; width:100%; white-space:normal; justify-content:start; line-height:1.5 }
-.assistant .suggestion:hover,.assistant .suggestion[aria-pressed=true] { border-color:var(--green); background:var(--wash); color:var(--dark-green) }
-.status .assistant-btn,.status .marks-btn { border-radius:6px; padding:4px 6px; font-size:12px }
+.status .marks-btn { border-radius:6px; padding:4px 6px; font-size:12px }
 .status .marks-btn[aria-pressed=true] { color:#a34430; background:#fff1e6 }
-.status .assistant-btn[aria-pressed=true] { background:#f2edfe }
+
 .markdown .cm-line.flag-ai { background:#f362621a; box-shadow:-3px 0 #eb7162 }
 .markdown .cm-line.flag-suspect { background:#faa81e1a; box-shadow:-3px 0 #e3ac43 }
 .profiles { display:flex; gap:8px; align-items:end }
 .profiles label { flex:1; min-width:0 }
 .profile-remove { display:flex; justify-content:end; gap:15px }
-[data-dark] .assistant-btn { color:#cdb1ff }
+
 @media(max-width:900px) { .status { gap:10px } }
-@media(max-width:820px) {
-  .split.assisting { grid-template-columns:1fr }
-  .split.assisting .editor-pane { display:none }
-  .status .assistant-btn { margin-left:auto }
-  .status .reading,.status .assistant-btn span { display:none }
-  .status .night { margin-left:0 }
-}
+@media(max-width:820px) { .status .reading { display:none } .status .night { margin-left:auto } }
 @media(max-width:440px) {
   .status { gap:6px; padding-inline:10px }
   .status .md-mark { font-size:0; gap:0 }
@@ -110,6 +89,6 @@
 .preview-tag { color:var(--dark-green); font-size:11px; font-weight:580; padding:4px 8px; border-radius:6px; border:1px solid var(--line); background:var(--wash); white-space:nowrap }
 @media(max-width:1310px) { .preview-tag { display:none } }
 [data-dark] .guide-link { color:var(--soft) }
-[data-dark] .assistant textarea { color:var(--ink); background:#253239; border-color:#40525c }
+
 [data-dark] .guide[data-step=polish] .cm-line:first-child { color:#103431 }
 [data-dark] .settings-actions,.settings-actions { position:sticky; bottom:0; background:var(--panel,white); padding-bottom:12px; z-index:2 }

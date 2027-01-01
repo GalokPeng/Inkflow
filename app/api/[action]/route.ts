@@ -17,7 +17,7 @@ export async function POST(req: Request, { params }: Context) {
   try {
     const { action } = await params;
     if (req.headers.get("sec-fetch-site") === "cross-site") throw new ApiError("Use the studio on this site.", 403);
-    if (action === "models" || action === "generate") {
+    if (action === "models" || action === "generate" || action === "illustrate") {
       return await writingApi(action, req, await readBody(req));
     }
     if (action === "check") {

@@ -17,7 +17,7 @@
 
 **No signup or `.env` file required.** Drafts and settings live in your browser. You review each step by default. Public publishing and full automation both start disabled.
 
-[Quick start](#quick-start) · [Editing and formatting](#editing-and-formatting) · [AI writing](#ai-writing) · [Detection and publishing](#detection-and-publishing) · [Backups and privacy](#backups-and-privacy) · [Deployment and development](#deployment-and-development) · [Acknowledgements](#acknowledgements)
+[Quick start](#quick-start) · [Editing and formatting](#editing-and-formatting) · [AI Assistant](#ai-assistant) · [Detection and publishing](#detection-and-publishing) · [Backups and privacy](#backups-and-privacy) · [Deployment and development](#deployment-and-development) · [Acknowledgements](#acknowledgements)
 
 ## Quick start
 
@@ -38,9 +38,10 @@ The interface follows the browser language by default, with Simplified Chinese f
 | --- | --- | --- |
 | Write or import Markdown | My drafts → New draft / Import | No credentials |
 | Paste a formatted article into WeChat | WeChat Preview → Copy | Clipboard access on HTTPS or localhost |
-| Generate an article, suggest titles or polish a selection | Settings → Writing APIs | A writing API key or a compatible private endpoint |
-| Highlight passages flagged by Zhuque | Settings → Zhuque & WeChat | A Zhuque detection key |
-| Send drafts or publish | Settings → Zhuque & WeChat | The account’s AppID, AppSecret and API permissions |
+| Generate an article, suggest titles or polish a selection | Settings → Text to Text API | A writing API key or a compatible private endpoint |
+| Illustrate a selection, paragraphs or an article opening | Settings → Text to Image API | An image provider key or a compatible private endpoint |
+| Highlight passages flagged by Zhuque | Settings → Zhuque | A Zhuque detection key |
+| Send drafts or publish | Settings → WeChat Official API | The account’s AppID, AppSecret and API permissions |
 
 ## Editing and formatting
 
@@ -55,35 +56,65 @@ The interface follows the browser language by default, with Simplified Chinese f
 
 This example uses “Boats at dawn” as the image description and displays “Photo by Chen” underneath. Remove the quoted title to display the description instead. **Use alt text when caption is empty** is on by default under **Format → Images**.
 
-## AI writing
+## AI Assistant
 
-In **Settings → Writing APIs**, choose a provider, enter its connection details and wait for the model list to load. Save your settings. Each provider remembers its key and model. Changing an endpoint clears its key and model selection.
+Click **AI Assistant** to open the right sidebar. Keep editing while you chat, choose a headline or plan illustrations. On desktop the sidebar stays open after you insert a reply or an image. Click **AI Assistant** again or press `Esc` to close it. Narrow desktops let you switch between Markdown and Preview. On phones the assistant slides in from the right.
+
+In **Settings → Text to Text API**, choose a provider, enter its connection details and wait for the model list to load. Save your settings. Each provider remembers its key and model. Changing an endpoint clears its key and model selection.
 
 | Provider | Model discovery and writing |
 | --- | --- |
+| ByteDance · Doubao | Use a Beijing [Volcengine Ark](https://docs.volcengine.com/docs/ark/models-api?lang=zh) key. The studio filters out image, video and embedding models for writing. |
+| Z.AI · GLM | Choose [Zhipu in mainland China](https://docs.bigmodel.cn/cn/guide/start/introduction) or [Z.AI International](https://docs.z.ai/guides/overview/quick-start) to match your key. |
 | OpenAI | [Models](https://developers.openai.com/api/reference/resources/models/methods/list) and [Responses](https://developers.openai.com/api/docs/quickstart) with storage disabled for generation. |
 | Claude | Anthropic [Models](https://platform.claude.com/docs/en/api/models/list) and [Messages](https://platform.claude.com/docs/en/api/messages/create). |
-| Qwen | Use your regional [Model Studio workspace URL](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope), such as `https://YOUR-WORKSPACE.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`. The app queries the [DashScope catalog](https://help.aliyun.com/zh/model-studio/list-models) and uses Chat Completions. |
+| Alibaba · Qwen | Use your regional [Model Studio workspace URL](https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope), such as `https://YOUR-WORKSPACE.cn-beijing.maas.aliyuncs.com/compatible-mode/v1`. The app queries the [DashScope catalog](https://help.aliyun.com/zh/model-studio/list-models) and uses Chat Completions. |
 | Tencent | [TokenHub](https://cloud.tencent.com/document/product/1823/130078) in Guangzhou or Singapore. Use an endpoint that returns a model list. The writing key is separate from your Zhuque key. |
 | Custom / private | Enter an OpenAI-compatible base such as `https://ai.example.org/v1` or `http://localhost:11434/v1`. The browser calls `GET /models` and non-streaming `POST /chat/completions` directly. A key is optional. Allow the exact studio origin, methods and Authorization and Content-Type headers in CORS. Local network permissions may also apply. |
 
-**Models refresh automatically** when you switch providers, edit credentials, return to the tab or reconnect. The visible, idle picker refreshes every minute. Use **Refresh models** to retry immediately. **Automatic** follows the first writing model returned by the provider. If a pinned model disappears, select a replacement. For an empty list, check the endpoint, credentials, region, permissions and model discovery support.
+**Models refresh automatically** when you switch providers, edit credentials, return to the tab or reconnect. The visible, idle picker refreshes every minute. Use **Refresh models** to retry immediately. **Automatic** follows the first compatible model in the list. If a pinned model disappears, select a replacement. For an empty list, check the endpoint, credentials, region, permissions and model discovery support.
 
-- **Draft an article.** Open **AI Writer** and describe the topic, audience, tone, length and source material. You can choose an article language independently of the interface. Generation creates a new local draft in the current style with an editable AI disclosure.
+For Z.AI text and images and for Tencent images, an unavailable catalog or an empty filtered list can trigger **Suggested models**. These presets are labeled and may require additional account permissions. Automatic refresh keeps checking the provider. Authentication and rate-limit errors are shown directly.
+
+- **Draft an article.** Open **AI Assistant → Article**. With a title already in the editor, click **Generate article** to use it as the topic. Otherwise, enter a brief with the audience, tone, length and source material. Fully automated runs always require a brief. You can choose an article language independently of the interface. Generation creates a new local draft in the current style with an editable AI disclosure.
 - **Polish a passage.** Select text, then click **AI polish** or press `Ctrl/⌘ + Alt + P`. The model receives the selection (up to 12,000 characters) and your editing instructions. Selection alone sends nothing. The result replaces the passage directly. Use **Revert** or `Ctrl/⌘ + Z` to undo. Without a configured API, a brief hint fades away and leaves the text intact.
-- **Ask questions or suggest titles.** Open **Assistant** in the footer to discuss the draft or request five headlines. Click a title to apply it, or choose **Insert at cursor** for a chat reply. Requests include the title and up to 16,000 characters of article text. Chat also sends the question and excerpts from the last three exchanges. Closing the panel clears the conversation.
+- **Ask questions or suggest titles.** Use **AI Assistant → Chat** or **Titles** to discuss the draft or request five headlines. Click a title to apply it, or choose **Insert at cursor** for a chat reply. Requests include the title and up to 16,000 characters of article text. Chat also sends the question and excerpts from the last three exchanges. Closing the panel clears the conversation.
+
+### Illustrate your article
+
+In **Settings → Text to Image API**, choose a provider, enter the key and select a model. Text and image settings are independent. To reuse a key, enter it in each tab.
+
+| Provider | Illustration method |
+| --- | --- |
+| ByteDance · Doubao | [Seedream](https://docs.volcengine.com/docs/ark/image-generation-tutorial?lang=zh) via Volcengine Ark |
+| Tencent | [Hunyuan Image 3.5](https://cloud.tencent.com/document/product/1823/135745) or 3.5 Preview via TokenHub |
+| OpenAI | [GPT Image](https://developers.openai.com/api/reference/resources/images/methods/generate) |
+| Anthropic · Claude | [Vector illustrations](https://support.claude.com/en/articles/9002504-can-claude-produce-images). Claude produces drawing instructions through Messages. The browser paints the validated paths and colors locally. Text token charges apply. |
+| Alibaba · Qwen | [Qwen Image](https://help.aliyun.com/zh/model-studio/qwen-image-generation-and-editing-api-reference) via Model Studio |
+| Z.AI · GLM | [GLM-Image](https://docs.z.ai/api-reference/image/generate-image) |
+| Custom / private | OpenAI-compatible Images API |
+
+Only models compatible with the supported protocols appear for built-in providers. Model access depends on your region and account. If the provider returns a temporary URL, the browser needs permission to read it over HTTPS. For Tencent’s Guangzhou image bucket and known Alibaba result buckets, the server streams the file over HTTPS without forwarding your API key.
+
+For a private endpoint, enter the base URL, such as `https://ai.example.org/v1`. The browser calls `GET /models` and `POST /images/generations` directly. Enable CORS, use HTTPS or HTTP on localhost, and select an image model if the service also lists text models. The key is optional for keyless local services. The response must include `data[0].b64_json` or a CORS-readable HTTPS image URL in `data[0].url`.
+
+- **While writing** — Select **Illustrate the first paragraph** before generation. The text is saved first. An image error stops the workflow before detection or publishing.
+- **From a selection** — Highlight a passage, click **Illustrate selection**, adjust the description and choose **Generate and insert**. The image goes below the containing block, preserving the original text.
+- **By paragraph** — In **AI Assistant → Images**, choose one or more paragraphs and an optional style, or select **Custom prompt**. Each checked paragraph makes one image request, in order.
+
+Image generation is opt-in and may incur charges. Each request sends the chosen text (up to 4,000 characters) and style instructions. Images are stored as local JPEGs up to 1 MB. **Undo** removes a manually inserted batch. The image library keeps the files for reuse. Referenced images are included in article backups.
 
 ## Detection and publishing
 
 ### Zhuque AI Check
 
-Enter your [Tencent EdgeOne Makers key](https://edgeone.ai/document/220768452149075968) under **Settings → Zhuque & WeChat**. The default gateway is `ai-gateway.edgeone.link`. Choose **Zhuque AI Check → Run Zhuque check**. The app server extracts plain text from Markdown and removes formatting and images before sending it to Zhuque. Tencent writing and Zhuque detection use separate keys.
+Enter your [Tencent EdgeOne Makers key](https://edgeone.ai/document/220768452149075968) under **Settings → Zhuque**. The default gateway is `ai-gateway.edgeone.link`. Choose **Zhuque AI Check → Run Zhuque check**. The app server extracts plain text from Markdown and removes formatting and images before sending it to Zhuque. Tencent writing and Zhuque detection use separate keys.
 
 The report shows estimated proportions for human, AI and suspected AI text. The editor highlights matched paragraphs in red for AI and amber for suspected AI. Unmatched segments remain in the report. Toggle highlighting in the footer. Editing the body clears the previous report. Without an API key, copy plain text to [Zhuque’s web checker](https://matrix.tencent.com/ai-detect/ai_gen_txt).
 
 ### WeChat Official Accounts
 
-1. Add accounts under **Settings → Zhuque & WeChat**, choose **Active account** and save. Each account has its own AppID, AppSecret, default cover media ID and publishing permission. Check the account’s [draft](https://developers.weixin.qq.com/doc/service/api/draftbox/draftmanage/api_draft_add) and [publishing](https://developers.weixin.qq.com/doc/subscription/guide/product/publish.html) API permissions.
+1. Add accounts under **Settings → WeChat Official API**, choose **Active account** and save. Each account has its own AppID, AppSecret, default cover media ID and publishing permission. Check the account’s [draft](https://developers.weixin.qq.com/doc/service/api/draftbox/draftmanage/api_draft_add) and [publishing](https://developers.weixin.qq.com/doc/subscription/guide/product/publish.html) API permissions.
 2. Confirm the AppID and cover, then choose **Push to WeChat → Send to WeChat drafts**. Each send creates a new draft. Manual delivery can skip detection. The editor checks images and estimates HTML size before upload, then checks again with hosted image URLs. Inline images can be up to 1 MB and a separate cover up to 2 MB. Remote images must allow cross-origin reads. Cover uploads become permanent WeChat materials.
 3. Review the article in the WeChat dashboard. If **Allow publishing after confirmation** is enabled, choose **Publish article → Confirm public release**, then **Refresh publish status**. Submission can precede approval. Check WeChat before retrying a timed-out request. After editing a sent article, find its earlier submission under **Versions → WeChat history**.
 
@@ -109,7 +140,7 @@ Backups exclude credentials, reports, version history, delivery records and dele
 
 **Save settings** encrypts credentials locally with Web Crypto. The browser also holds the decryption key. Anyone using that browser profile and scripts on the same origin can still use these credentials. Enter keys only on a site you trust. **Clear settings** retains your articles.
 
-Requests to built-in writing providers, Zhuque and WeChat pass through the app server with the credential for that service. The browser connects to custom endpoints directly. Previewing remote images can contact the image host. Model refreshes also use credentials. Writing and detection may incur charges.
+Requests to built-in writing and image providers, Zhuque and WeChat pass through the app server with the credential for that service. The browser connects to custom endpoints directly. Previewing remote images can contact the image host. Model refreshes also use credentials. Writing and detection may incur charges.
 
 ## Deployment and development
 

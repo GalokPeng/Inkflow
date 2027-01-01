@@ -8,13 +8,13 @@ import { useLanguage } from "./language";
 
 const collapsedKey = "inkflow:drafts-collapsed";
 
-export function useDraftSidebar(compact: boolean) {
+export function useDraftSidebar(compact: boolean, assistantOpen: boolean) {
   const [wide, setWide] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [drawer, setDrawer] = useState(false);
 
   useEffect(() => {
-    const screen = matchMedia("(min-width:1200px)");
+    const screen = matchMedia(assistantOpen ? "(min-width:1640px)" : "(min-width:1200px)");
     function resize() {
       setWide(screen.matches);
       setDrawer(false);
@@ -24,7 +24,7 @@ export function useDraftSidebar(compact: boolean) {
     catch { /* Keep an in-memory preference if storage is blocked. */ }
     screen.addEventListener("change", resize);
     return () => screen.removeEventListener("change", resize);
-  }, []);
+  }, [assistantOpen]);
 
   const docked = wide && !compact;
   function toggle() {
@@ -39,6 +39,7 @@ export function useDraftSidebar(compact: boolean) {
 type Props = {
   drafts: Draft[];
   drawer: boolean;
+  disabled: boolean;
   close: () => void;
   select: (draft: Draft) => void;
   remove: (draft: Draft) => void;
@@ -48,7 +49,7 @@ type Props = {
   download: (backup?: boolean) => void;
 };
 
-export function DraftSidebar({ drafts, drawer, close, select, remove, create, library, importDraft, download }: Props) {
+export function DraftSidebar({ drafts, disabled, drawer, close, select, remove, create, library, importDraft, download }: Props) {
   const { t, locale } = useLanguage();
   const dialog = useRef<HTMLDialogElement>(null);
   const [query, setQuery] = useState("");
@@ -70,7 +71,7 @@ export function DraftSidebar({ drafts, drawer, close, select, remove, create, li
     return () => el.close();
   }, [drawer]);
 
-  const content = <aside className="draft-sidebar" aria-label={t("My drafts")}>
+  const content = <aside className="draft-sidebar" inert={disabled} aria-label={t("My drafts")}>
     <header>
       <h2>{t("My drafts")}</h2>
       <span className="draft-count">{drafts.length}</span>

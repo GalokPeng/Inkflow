@@ -208,3 +208,33 @@ export function renderArticle(markdown: string, theme: Theme, assets: Record<str
     layout.leading + ';letter-spacing:' + layout.tracking + 'px;font-family:' + faces[layout.face] + '">' + body + '</section>';
   return { html, images: Array.from(env.images), figures: env.figures, text: plain.trim(), blocks, headings, plain };
 }
+
+// Insert after a complete Markdown block so a selection never splits emphasis,
+// a wrapped paragraph, a list or a fenced code block.
+export function illustrationTargets(markdown:string, position = 0) {
+  const ends:number[] = [];
+  const breaks = /\r\n?|\n/g;
+  for (const match of markdown.matchAll(breaks)) ends.push(match.index);
+  ends.push(markdown.length);
+  const tokens = parser.parse(markdown,{});
+  let after = ends.find(end => end >= position) ?? markdown.length;
+  const paragraphs:{text:string; after:number}[] = [];
+  for (const [index,token] of tokens.entries()) {
+    if (token.level !== 0 || !token.map || token.nesting === -1) continue;
+    const [start,end] = token.map;
+    // A list token may include the separating blank line after its last item.
+    let lastLine = end - 1;
+    while (lastLine > start && !markdown.slice(ends[lastLine-1]+1,ends[lastLine]).trim()) lastLine--;
+    const last = ends[lastLine];
+    if (position > (ends[start-1] ?? -1) && position <= last) after = last;
+    if (token.type !== "paragraph_open" || last === undefined) continue;
+    const text = tokens[index+1].children?.map(part =>
+      part.type === "text" || part.type === "code_inline" ? part.content :
+      part.type === "softbreak" || part.type === "hardbreak" ? " " : ""
+    ).join("").trim();
+    if (text && !["本文由 AI 辅助生成。","This article was generated with AI assistance."].includes(text)) {
+      paragraphs.push({text, after:last});
+    }
+  }
+  return {paragraphs, after};
+}

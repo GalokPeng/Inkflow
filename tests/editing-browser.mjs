@@ -199,7 +199,7 @@ try {
   assert.equal(calls.length,0);
   assert.match(await article.textContent(),/very very calm/);
   await click("Settings");
-  await click("Writing APIs");
+  await click("Text to Text API");
   assert.ok(await input("Default model").isDisabled());
   await input("Writing API key").fill("edit-test");
   await input("Default model").locator('option[value="editor-test"]').waitFor({state:"attached"});
@@ -221,7 +221,7 @@ try {
   await click("Revert");
   assert.match(await article.textContent(),/very very calm/);
   await click("Settings");
-  await click("Writing APIs");
+  await click("Text to Text API");
   await input("Default model").selectOption("saved-model");
   await click("Save settings");
   await selectPassage();

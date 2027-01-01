@@ -1,10 +1,12 @@
 import { z } from "zod";
 import { ApiError, json } from "./server";
-import { chatBody, chatText, instructions, polishModes, providerBase, textModels, type Brief, type Provider } from "./providers";
+import { chatBody, chatText, instructions, polishModes, providerBase, textModels, imageModels, hostedProviders, tencent, type Brief, type Provider } from "./providers";
+import { illustrate } from "./image-api";
 
 const input = z.object({
-  provider: z.enum(["openai", "anthropic", "qwen", "tencent"]),
+  provider: z.enum(hostedProviders),
   base: z.string().max(512),
+  images: z.boolean().optional(),
 });
 const brief = z.object({
   language: z.enum(["zh","en"]), prompt: z.string().trim().min(1).max(30000),
@@ -24,9 +26,12 @@ type Generation = {
   content?: { type: string; text?: string }[]; stop_reason?: string;
   choices?: { finish_reason?: string; message?: { content?: string } }[];
 };
-type Send = <T>(url: string, body?: object) => Promise<T>;
+class CatalogUnavailable extends ApiError {
+  constructor() { super("Cannot load models. Check the endpoint and permissions, then refresh.", 502); }
+}
+export type Send = <T>(url: string, body?: object) => Promise<T>;
 
-async function listModels(id: Provider, base: string, send: Send) {
+async function listModels(id: Provider, base: string, send: Send, images = false) {
   const rows: unknown[] = [];
   let cursor = "";
   for (let page = 1; page <= 50; page++) {
@@ -36,11 +41,16 @@ async function listModels(id: Provider, base: string, send: Send) {
       url.pathname = "/api/v1/models";
       url.searchParams.set("page_no", String(page));
       url.searchParams.set("page_size", "100");
-      url.searchParams.set("capabilities", "TG");
+      url.searchParams.set("capabilities", images ? "IG" : "TG");
     }
     if (id === "anthropic") url.searchParams.set("limit", "100");
     if (cursor) url.searchParams.set(id === "anthropic" ? "after_id" : "after", cursor);
-    const data = await send<Catalog>(url.href);
+    let data: Catalog;
+    try { data = await send<Catalog>(url.href); }
+    catch (error) {
+      if (error instanceof CatalogUnavailable && page === 1) return [];
+      throw error;
+    }
     if (id === "qwen" && Array.isArray(data.output?.models)) {
       rows.push(...data.output.models);
       if (data.output.models.length && rows.length < data.output.total) continue;
@@ -53,7 +63,7 @@ async function listModels(id: Provider, base: string, send: Send) {
         continue;
       }
     } else break;
-    return textModels(rows);
+    return images ? imageModels(rows, id) : textModels(rows);
   }
   throw new ApiError("Cannot load models. Check the endpoint and permissions, then refresh.", 502);
 }
@@ -78,13 +88,19 @@ async function generate(id: Provider, base: string, send: Send, params: Brief) {
   try { return chatText(data); } catch { throw new ApiError(incomplete, 502); }
 }
 
-export async function writingApi(action: "models" | "generate", req: Request, body: unknown) {
-  const { provider, base: inputBase } = input.parse(body);
+export async function writingApi(action: "models" | "generate" | "illustrate", req: Request, body: unknown) {
+  const { provider, base: inputBase, images } = input.parse(body);
+  const imageRequest = action === "illustrate" || (action === "models" && images);
   let base: string;
   try { base = providerBase(provider, inputBase); }
   catch { throw new ApiError("Check the provider URL."); }
+  if (imageRequest && provider === "tencent" && base === tencent[2]) throw new ApiError("Choose a TokenHub image endpoint.");
+  // Some regional catalogs are missing or only list chat models. Prefer live
+  // results and label suggestions separately. Never mask a rejected key.
+  const suggestions = provider === "zai" ? images ? ["glm-image"] : ["glm-4.7", "glm-5.1"]
+    : provider === "tencent" && images ? ["hy-image-v3.5", "hy-image-v3.5-preview"] : [];
   const key = /^Bearer ([!-~]{1,4096})$/.exec(req.headers.get("authorization") ?? "")?.[1];
-  if (!key) throw new ApiError("Enter a writing API key.", 401);
+  if (!key) throw new ApiError(imageRequest ? "Enter an image API key." : "Enter a writing API key.", 401);
   const signal = AbortSignal.any([req.signal, AbortSignal.timeout(action === "models" ? 18000 : 105000)]);
   const auth: Record<string, string> = provider === "anthropic"
     ? { "x-api-key": key, "anthropic-version": "2023-06-01" } : { Authorization: "Bearer " + key };
@@ -94,19 +110,26 @@ export async function writingApi(action: "models" | "generate", req: Request, bo
       method: payload ? "POST" : "GET",
       headers: { ...auth, ...(payload && { "Content-Type": "application/json" }) },
       body: payload ? JSON.stringify(payload) : undefined,
-    }).catch(() => { throw new ApiError("The writing provider did not respond.", 502); });
+    }).catch(() => { throw new ApiError(imageRequest ? "The image provider did not respond." : "The writing provider did not respond.", 502); });
     if (!response.ok) {
+      if (action === "models" && suggestions.length && [404,405,501].includes(response.status)) {
+        throw new CatalogUnavailable();
+      }
       const errors: Record<number,string> = {
-        401: "Check the writing API key.", 403: "Check provider permissions and region.",
+        401: imageRequest ? "Check the image API key." : "Check the writing API key.", 403: "Check provider permissions and region.",
         429: "Provider rate limit reached. Try later.",
       };
       throw new ApiError(errors[response.status] ?? (action === "models"
         ? "Cannot load models. Check the endpoint and permissions, then refresh."
-        : "Generation failed. Check the model, region and brief."), 502);
+        : imageRequest ? "Image generation failed. Check the model and permissions." : "Generation failed. Check the model, region and brief."), 502);
     }
     return response.json().catch(() => { throw new ApiError("Unexpected provider response.", 502); });
   };
-  if (action === "models") return json({ models: await listModels(provider, base, send) });
+  if (action === "models") {
+    const models = await listModels(provider, base, send, images);
+    return json(!models.length && suggestions.length ? { models:suggestions, preset:true } : {models});
+  }
+  if (action === "illustrate") return illustrate(provider, base, body, send, signal);
   const text = await generate(provider, base, send, brief.parse(body));
   if (!text?.trim()) throw new ApiError("The model returned no article.", 502);
   return json({ text });

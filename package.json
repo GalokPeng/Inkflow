@@ -8,7 +8,7 @@
     "build": "next build",
     "start": "next start",
     "test": "tsx --test tests/*.test.ts",
-    "test:browser": "node tests/browser.mjs && node tests/writer-browser.mjs && node tests/editing-browser.mjs && node tests/v2-browser.mjs",
+    "test:browser": "node tests/browser.mjs && node tests/writer-browser.mjs && node tests/editing-browser.mjs && node tests/v2-browser.mjs && node tests/illustrations-browser.mjs",
     "typecheck": "tsc --noEmit"
   },
   "engines": {

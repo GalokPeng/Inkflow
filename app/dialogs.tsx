@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ArrowUpRight, CircleAlert, Check, CircleCheck, ClipboardCopy, ExternalLink,
   Image as ImageIcon, LoaderCircle, Settings, Sparkles,
-  X, PenLine,
+  X, ArrowLeft,
 } from "lucide-react";
 import { inspectArticle } from "@/lib/preflight";
 import { api, pushToDrafts } from "@/lib/browser";
 import { imageSource } from "@/lib/markdown";
 import { useLanguage } from "./language";
-import Writer from "./writer";
-import SettingsForm from "./settings";
+import Assistant from "./assistant";
+import type { ImageContext } from "./illustrate";
+import type { Illustration } from "@/lib/illustrations";
+import SettingsForm, { type SettingsTab } from "./settings";
 import { clearSettings, readSettings, saveSettings } from "@/lib/credentials";
 import { defaults, type StudioSettings } from "@/lib/settings";
 import type { Draft, Report, Delivery } from "@/lib/types";
@@ -23,15 +25,21 @@ export function WeChat({ size = 20 }: { size?: number }) {
   </svg>;
 }
 
-export type Panel = "write" | "check" | "push" | "settings" | "cover";
+export type Panel = "assistant" | "check" | "push" | "settings" | "cover";
 type Props = {
   panel: Panel;
-  writingSettings?: boolean;
+  returnPanel: Panel | null;
+  activity: (state:"editing" | "chat" | null) => void;
+  startImages:boolean;
+  captureSelection:()=>void;
+  selection:ImageContext;
+  insert:(value:string)=>void;
+  insertImages:(pictures:Illustration[],partial:boolean)=>void;
   close: () => void;
   open: (p: Panel) => void;
   draft: Draft;
   saveArticle: (d: Draft) => Promise<void>;
-  update: (patch: Partial<Draft>) => void;
+  update: (patch: Partial<Draft>, checkpoint?:boolean) => void;
   pickCover: () => void;
   text: string;
   copy: () => Promise<void>;
@@ -39,7 +47,7 @@ type Props = {
 };
 
 const titles = {
-  write: ["AI Writer", PenLine], check: ["Zhuque AI Check", Sparkles],
+  assistant: ["AI Assistant", Sparkles], check: ["Zhuque AI Check", Sparkles],
   push: ["Push to WeChat", WeChat], settings: ["Studio settings", Settings],
   cover: ["Cover image", ImageIcon],
 } as const;
@@ -94,7 +102,19 @@ export function Dialogs(props: Props) {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const [title, Icon] = titles[panel];
+  const [settingsTab,setSettingsTab] = useState<SettingsTab>();
+  const inSettings = panel === "settings" || !!settingsTab;
+  const [title, Icon] = titles[inSettings ? "settings" : panel];
+  function configure(tab?:SettingsTab) {
+    setError("");
+    setSettingsTab(tab);
+    dialog.current?.scrollTo(0,0);
+  }
+  function dismiss() {
+    if (working) return;
+    if (settingsTab && !accountChange.signal.aborted) configure();
+    else close();
+  }
   const delivery = draft.delivery?.appId === settings.appId && settings.appId ? draft.delivery : undefined;
   const channel = useRef<BroadcastChannel | null>(null);
   const [accountChange] = useState(() => new AbortController());
@@ -113,11 +133,32 @@ export function Dialogs(props: Props) {
     channel.current = listener;
     return () => { active = false; listener?.close(); };
   }, [panel, accountChange]);
-  useEffect(() => {
+  const docked = panel === "assistant";
+  useLayoutEffect(() => {
     const el = dialog.current!;
-    el.showModal();
-    return () => el.close();
-  }, []);
+    const narrow = matchMedia("(max-width:820px)");
+    function show() {
+      if (el.open) el.close();
+      if (docked && !narrow.matches) el.show();
+      else el.showModal();
+    }
+    function escape(event:KeyboardEvent) {
+      if (event.key === "Escape" && !event.defaultPrevented && !event.isComposing && !document.querySelector("dialog:modal")) {
+        event.preventDefault();
+        el.requestClose();
+      }
+    }
+    show();
+    if (docked) {
+      narrow.addEventListener("change",show);
+      window.addEventListener("keydown",escape);
+    }
+    return () => {
+      narrow.removeEventListener("change",show);
+      window.removeEventListener("keydown",escape);
+      el.close();
+    };
+  }, [docked]);
 
   async function persist(value: StudioSettings | null) {
     let saved = defaults;
@@ -138,9 +179,10 @@ export function Dialogs(props: Props) {
     if (working) return;
     setError("");
     setWorking(action);
+    if (docked) props.activity("editing");
     try { await task(); }
     catch (e) { setError(e instanceof Error ? e.message : "Something went wrong."); }
-    finally { setWorking(""); }
+    finally { setWorking(""); if (docked) props.activity(null); }
   }
 
   function button(text: string, action: () => Promise<void>, disabled = false) {
@@ -170,15 +212,16 @@ export function Dialogs(props: Props) {
     } catch { setError("Clipboard access failed. Allow clipboard access in your browser."); }
   }
 
-  return <dialog className={"dialog " + panel} ref={dialog} aria-labelledby="dialog-title"
-    onCancel={e => { e.preventDefault(); if (!working) close(); }}
-    onClick={e => { if (e.target === dialog.current && !working) close(); }}>
+  return <dialog id={docked ? "assistant-sidebar" : undefined}
+    className={"dialog " + (inSettings ? "settings" : panel) + (docked ? " assistant-sidebar" : "")} ref={dialog} aria-labelledby="dialog-title"
+    onCancel={e => { e.preventDefault(); dismiss(); }}
+    onClick={e => { if (e.target === dialog.current && (!docked || e.currentTarget.matches(":modal"))) dismiss(); }}>
     <div className="dialog-body">
       <header><h2 id="dialog-title"><Icon size={21}/>{t(title)}</h2>
-        <button className="icon" aria-label={t("Close")} disabled={!!working} onClick={close}><X size={20}/></button>
+        <button className="icon" aria-label={t("Close")} disabled={!!working} onClick={dismiss}><X size={20}/></button>
       </header>
       {!ready && <p role="status">{t("Reading local settings…")}</p>}
-      {ready && <fieldset disabled={!!working && panel !== "write"}>
+      {ready && <fieldset disabled={!!working && (panel !== "assistant" || inSettings)}>
       {panel === "cover" && <>
         <p>{t("Select the cover for the WeChat feed. Use a JPEG or PNG up to 2 MB. A wide image works best.")}</p>
         {cover}
@@ -189,14 +232,24 @@ export function Dialogs(props: Props) {
             </button>)}</div></>}
         <button className="btn primary wide" onClick={close}>{t("Done")}</button>
       </>}
-      {panel === "settings" && <SettingsForm initialTab={props.writingSettings ? "writing" : undefined} initial={settings} readError={readError} onSave={value => run("Saving…", async () => {
+      {settingsTab && <button className="link back" onClick={()=>configure()}><ArrowLeft size={15}/>{t("Back to assistant")}</button>}
+      {inSettings && <SettingsForm initialTab={settingsTab ?? (props.returnPanel === "check" ? "zhuque" : "wechat")} initial={settings} readError={readError} onSave={value => run("Saving…", async () => {
         await persist(value);
-        props.settingsSaved(value ? "Settings saved in this browser" : "Settings cleared. Articles kept.");
+        if (settingsTab) configure();
+        else props.settingsSaved(value ? "Settings saved in this browser" : "Settings cleared. Articles kept.");
       })}/>}
-      {panel === "write" && <Writer {...{ settings, readError, persist, draft, close }}
-        setBusy={busy => setWorking(busy ? "Writing" : "")} saveArticle={props.saveArticle}
-        accountChange={accountChange.signal}
-        report={draft.report && <ReportView report={draft.report} expanded={false}/>}/>}
+      {panel === "assistant" && <div hidden={inSettings} className="assistant-section">
+        <Assistant {...{settings, draft, close, configure}} visible={!inSettings}
+          setBusy={(busy, lockArticle = true) => {
+            props.activity(busy ? lockArticle ? "editing" : "chat" : null);
+            setWorking(busy ? "Assistant" : "");
+            if (!busy && accountChange.signal.aborted) close();
+          }} working={!!working} saveArticle={props.saveArticle} text={props.text}
+          insert={props.insert} insertImages={props.insertImages} selection={props.selection} captureSelection={props.captureSelection} startImages={props.startImages}
+          setTitle={title=>update({title},true)}
+          accountChange={accountChange.signal}
+          report={draft.report && <ReportView report={draft.report} expanded={false}/>}/>
+      </div>}
       {panel === "check" && <>
         {draft.report ? <ReportView report={draft.report}/> :
           <p>{t("Check the article body for AI writing patterns. Zhuque analyzes the text without Markdown formatting or images.")}</p>}

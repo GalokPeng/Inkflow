@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { RefreshCw } from "lucide-react";
-import { fetchModels } from "@/lib/writing-client";
+import { fetchCatalog } from "@/lib/writing-client";
 import { configured, defaultWriter, resolveModel, type WriterSettings } from "@/lib/providers";
 import { validKey } from "@/lib/settings";
 import { useLanguage } from "./language";
@@ -11,11 +11,12 @@ type Catalog = {
   source: WriterSettings;
   ids: string[];
   time: number;
+  preset?: boolean;
   loading: boolean;
   error: string;
 };
 
-export function useModelCatalog(writer: WriterSettings, model: string, active: boolean, delay = 0) {
+export function useModelCatalog(writer: WriterSettings, model: string, active: boolean, delay = 0, images = false) {
   const { provider } = writer;
   const { key, base } = writer.accounts[provider];
   // Changing a selection or other settings should not restart model discovery.
@@ -27,7 +28,7 @@ export function useModelCatalog(writer: WriterSettings, model: string, active: b
   const account = source.accounts[provider];
   const hint = !configured(provider, account)
     ? provider === "custom" ? "Enter a base URL to load models." : "Enter an API key to load models."
-    : account.key && !validKey(account.key) ? "Check the writing API key." : "";
+    : account.key && !validKey(account.key) ? images ? "Check the image API key." : "Check the writing API key." : "";
   const [result, setResult] = useState<Catalog>();
   const refresh = useRef<(() => void) | null>(null);
 
@@ -40,9 +41,9 @@ export function useModelCatalog(writer: WriterSettings, model: string, active: b
       busy = true;
       setResult(previous => previous?.source === source ? { ...previous, loading:true } : undefined);
       try {
-        const ids = await fetchModels(source, controller.signal);
+        const {ids, preset} = await fetchCatalog(source, controller.signal, images);
         if (!controller.signal.aborted) setResult({
-          source, ids, time:Date.now(), loading:false, error:ids.length ? "" : "No writing models found.",
+          source, ids, preset, time:Date.now(), loading:false, error:ids.length ? "" : images ? "No image models found." : "No writing models found.",
         });
       } catch (e) {
         if (!controller.signal.aborted) setResult({
@@ -69,13 +70,13 @@ export function useModelCatalog(writer: WriterSettings, model: string, active: b
       window.removeEventListener("online", load);
       document.removeEventListener("visibilitychange", load);
     };
-  }, [source, active, delay, hint]);
+  }, [source, active, delay, hint, images]);
 
   // Ignore an old response immediately, including during the key-entry delay.
   const current = result?.source === source ? result : undefined;
   const ids = current?.ids ?? [];
   return {
-    ids, model, resolved:resolveModel(ids, model), time:current?.time,
+    ids, model, resolved:resolveModel(ids, model), time:current?.time, preset:current?.preset,
     loading:!hint && (current?.loading ?? true), hint, error:current?.error,
     refresh:() => refresh.current?.(),
   };
@@ -109,7 +110,7 @@ export default function Models({ catalog, change, label = "Model" }: Props) {
         aria-label={t("Refresh models")} title={t("Refresh models")}><RefreshCw className={loading ? "spin" : ""} size={16}/></button>
     </div>
     <small role="status" className={error || missing ? "model-warning" : undefined}>
-      {status ? t(status) : time && <>
+      {status ? t(status) : catalog.preset ? t("Suggested models. Account access may vary.") : time && <>
         {zh ? ids.length + " 个模型" : ids.length === 1 ? "1 model" : ids.length + " models"}
         {" · "}{new Date(time).toLocaleTimeString(locale)}{" · "}{t("Refreshes every minute")}
       </>}

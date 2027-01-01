@@ -5,7 +5,7 @@ import { createPortal } from "react-dom";
 import { Facet, StateEffect, StateField } from "@codemirror/state";
 import { keymap, repositionTooltips, showTooltip, type EditorView } from "@codemirror/view";
 import { isolateHistory, undo } from "@codemirror/commands";
-import { Check, ChevronDown, LoaderCircle, Sparkles, Undo2, X } from "lucide-react";
+import { Check, ChevronDown, ImagePlus, LoaderCircle, Sparkles, Undo2, X } from "lucide-react";
 import { readSettings } from "@/lib/credentials";
 import { configured, type PolishMode } from "@/lib/providers";
 import { fetchModels, polishSelection } from "@/lib/writing-client";
@@ -93,7 +93,7 @@ export function preparePractice(view: EditorView, polished: boolean) {
 
 type Bubble = { dom: HTMLElement; view: EditorView; status: Feedback | null };
 
-function Controls({ view, status }: Bubble) {
+function Controls({ view, status, illustrate }: Bubble & { illustrate?:()=>void }) {
   const { t } = useLanguage();
   const [more, setMore] = useState(false);
   const [direction, setDirection] = useState("");
@@ -121,6 +121,7 @@ function Controls({ view, status }: Bubble) {
         onClick={() => apply("polish")}><Sparkles size={14}/>{t("AI polish")}</button>
       <button type="button" aria-label={t("More writing styles")} aria-expanded={more}
         onClick={() => setMore(!more)}><ChevronDown size={14}/></button>
+      {illustrate && <button className="illustrate-selection" onClick={illustrate}><ImagePlus size={14}/>{t("Illustrate selection")}</button>}
     </div>
     {more && <div className="polish-choices">
       <div>
@@ -142,7 +143,7 @@ function Controls({ view, status }: Bubble) {
 
 // CodeMirror anchors the bubble to the selected text. React supplies the
 // translated controls. A feedback message only lives for this exact edit.
-export function usePolish(practiceRevision?: string) {
+export function usePolish(practiceRevision?: string, illustrate?:()=>void) {
   const [bubble, setBubble] = useState<Bubble | null>(null);
   const extension = useMemo(() => [
     feedback,
@@ -185,5 +186,5 @@ export function usePolish(practiceRevision?: string) {
       };
     }),
   ], [practiceRevision]);
-  return { extension, tooltip: bubble && createPortal(<Controls {...bubble}/>, bubble.dom) };
+  return { extension, tooltip: bubble && createPortal(<Controls {...bubble} illustrate={illustrate}/>, bubble.dom) };
 }

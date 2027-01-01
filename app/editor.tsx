@@ -94,6 +94,7 @@ type EditorProps = {
   highlights?: Map<number,1|2>;
   onChange: (value: string, polished?:boolean) => void;
   onImage: (file: File) => void;
+  onIllustrate?:()=>void;
 };
 
 function editorLabels(t: Translate) {
@@ -103,9 +104,9 @@ function editorLabels(t: Translate) {
   ];
 }
 
-export function MarkdownEditor({ viewRef, initial, onChange, onImage, practiceRevision, highlights }: EditorProps) {
+export function MarkdownEditor({ viewRef, initial, onChange, onImage, onIllustrate, practiceRevision, highlights }: EditorProps) {
   const { t } = useLanguage();
-  const { extension, tooltip } = usePolish(practiceRevision);
+  const { extension, tooltip } = usePolish(practiceRevision,onIllustrate);
   const [labels] = useState(() => new Compartment());
   const parent = useRef<HTMLDivElement>(null);
   const callbacks = useRef({ onChange, onImage, t });

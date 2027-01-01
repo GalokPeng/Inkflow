@@ -14,7 +14,8 @@ import { copyArticle, imageName, readImage } from "@/lib/browser";
 import { Dialogs, WeChat, type Panel } from "./dialogs";
 import { Language, LanguageMenu, languagePreference, languageUI, resolveLanguage, useLanguage, type Locale, type Preference } from "./language";
 import StylePanel, { freshDraft, type StyleTab } from "./design";
-import Assistant from "./assistant";
+import { imageEdits, type Illustration } from "@/lib/illustrations";
+import { isolateHistory } from "@codemirror/commands";
 import { flaggedLines } from "@/lib/highlights";
 import { changeDraft, remember } from "@/lib/revisions";
 import Library, { type Section } from "./library";
@@ -90,8 +91,9 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
   const openDrafts = useRef(drafts);
   openDrafts.current = drafts;
   const checkpoint = useRef<Draft | null>(null);
-  const returnPanel = useRef<Panel | null>(null);
-  const [assistant, setAssistant] = useState(false);
+  const [returnPanel, setReturnPanel] = useState<Panel | null>(null);
+  const [assistantContext, setAssistantContext] = useState({text:"",position:0,startImages:false,version:0});
+  const [assistantActivity,setAssistantActivity] = useState<"editing" | "chat" | null>(null);
   const [highlight, setHighlight] = useState(true);
   const [section, setSection] = useState<Section | null>(null);
   const [editorEpoch, setEditorEpoch] = useState(0);
@@ -116,7 +118,9 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
   const draft = practice?.draft ?? drafts[0];
   const step = practice?.step;
   const styleTab = practice ? (step === "choose" ? "Themes" : step === "caption" ? "Images" : null) : localTab;
-  const sidebar = useDraftSidebar(training || focus || assistant || !!styleTab);
+  const assistantOpen = panel === "assistant";
+  const assistantBusy = assistantOpen && !!assistantActivity;
+  const sidebar = useDraftSidebar(training || focus || !!styleTab, assistantOpen);
   const preview = practice ? !["title","polish","revert","preview"].includes(practice.step) : showPreview;
 
   function setStyleTab(tab: StyleTab | null) {
@@ -124,6 +128,7 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
       if ((step === "themes" && tab === "Themes") || (step === "photo" && tab === "Images")) practice.advance();
       return;
     }
+    if (tab && assistantOpen && !assistantBusy) setPanel(null);
     changeStyleTab(tab);
     if (tab) setPreview(true);
   }
@@ -142,7 +147,6 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
     });
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
-        setAssistant(false);
         changeStyleTab(null);
         setFocus(false);
       }
@@ -170,7 +174,7 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
     if (!draft || training) return;
     let active = true;
     function saveShortcut(e: KeyboardEvent) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !document.querySelector("dialog[open]")) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !document.querySelector("dialog:modal")) {
         e.preventDefault();
         saveNow();
       }
@@ -234,7 +238,6 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
   }
 
   function showArticle(d: Draft) {
-    setAssistant(false);
     setFigure(0);
     setStyleTab(null);
     setDrafts(all => [d, ...all.filter(x => x.id !== d.id)]);
@@ -245,19 +248,26 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
   }
 
   function select(d: Draft) {
-    if (d.id !== draft.id) showArticle(d);
+    if (d.id !== draft.id) {
+      if (assistantOpen) setPanel(null);
+      showArticle(d);
+    }
     sidebar.close();
   }
 
   // The workflow waits for durable storage between steps. Avoid writing the
   // same article and its cover again when React displays that checkpoint.
   async function saveArticle(d: Draft) {
+    setAssistantContext(prev=>({text:"",position:0,startImages:false,version:prev.version+1}));
     try {
       await saveDraft(d);
       checkpoint.current = d;
     } catch {
       throw new Error("Local save failed. Workflow paused. Export your article from My drafts.");
     } finally {
+      // An illustration checkpoint can change the Markdown without changing
+      // the draft ID. CodeMirror reads its initial document only on mount.
+      if (editor.current?.state.doc.toString() !== d.markdown) setEditorEpoch(n=>n+1);
       showArticle(d);
     }
   }
@@ -267,6 +277,7 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
       await saveDraft(d, "trash");
       notify("Moved to the recycle bin");
       if (draft.id === d.id) {
+        if (assistantOpen) setPanel(null);
         setFigure(0);
         setStyleTab(null);
         setPreview(false);
@@ -279,6 +290,37 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
         return others.length ? others : [empty];
       });
     } catch { sidebar.close(); notify("Could not delete this draft."); }
+  }
+
+  function openAssistant(startImages = false) {
+    const view = editor.current;
+    if (!view || practice || assistantBusy) return;
+    if (assistantOpen && !startImages) { setPanel(null); return; }
+    const {from,to} = view.state.selection.main;
+    const text = view.state.sliceDoc(from,to).trim();
+    setAssistantContext(prev=>({text,position:to,startImages,version:prev.version+1}));
+    setStyleTab(null);
+    if (startImages) setPreview(false);
+    setPanel("assistant");
+  }
+
+  function insertImages(pictures:Illustration[],partial:boolean) {
+    const view = editor.current;
+    if (!view || view.state.doc.toString() !== draft.markdown || draft.id !== openDrafts.current[0]?.id) {
+      throw new Error("The article changed. Try again.");
+    }
+    const {assets,changes} = imageEdits(draft,pictures);
+    update({assets,versions:remember(draft)});
+    view.dispatch({
+      changes,annotations:isolateHistory.of("full"),userEvent:"input.illustrate",
+      selection:{anchor:changes[0].from+changes[0].insert.length},scrollIntoView:true,
+    });
+    if (matchMedia("(max-width:820px)").matches) setPanel(null);
+    setAssistantContext(prev=>({text:"",position:view.state.selection.main.to,startImages:false, version:prev.version+1}));
+    setStyleTab(null);
+    setFocus(false);
+    setPreview(true);
+    notify(partial ? "Some images failed. Completed images were inserted." : "Images inserted. Undo with Ctrl/⌘ + Z.");
   }
 
   function handleFile(task: (file: File) => Promise<void>) {
@@ -355,8 +397,8 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
   const stored = state === "Saved locally" || state === "Saving…";
   const dateText = date(draft.updated, locale);
   const minutes = Math.max(1, Math.ceil(words/220));
-  return <main className={"studio" + (sidebar.pinned ? " with-drafts" : "") + (focus ? " focused" : "") + (preview ? " show-preview" : "")}>
-    <header className="topbar">
+  return <main className={"studio" + (assistantOpen ? " with-assistant" : "") + (sidebar.pinned ? " with-drafts" : "") + (focus ? " focused" : "") + (preview ? " show-preview" : "")}>
+    <header className="topbar" inert={assistantBusy}>
       <div className="brand-area">
         <div className="brand"><img src="/icon.svg" alt="" width={35} height={35}/>Inkflow</div>
         <button className="icon drafts-btn" onClick={sidebar.toggle} aria-label={t("My drafts")}
@@ -373,7 +415,7 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
         <LanguageMenu preference={preference} onChange={setPreference}/>
         <button className="icon settings-btn" title={t("Settings")} aria-label={t("Settings")} onClick={() => setPanel("settings")}><Settings size={20}/></button>
         <i/>
-        <button className="btn writer-btn" onClick={() => setPanel("write")}><PenLine size={16}/>{t("AI Writer")}</button>
+        <button className="btn writer-btn" aria-expanded={assistantOpen} aria-controls={assistantOpen ? "assistant-sidebar" : undefined} onClick={() => openAssistant()}><Sparkles size={16}/>{t("AI Assistant")}</button>
         <button className="btn ai" onClick={() => practice ? practice.advance() : setPanel("check")} aria-label={t("Zhuque AI Check")}><Sparkles size={17}/><span><span className="long">{t("Zhuque")} </span>{t("AI Check")}</span>
           {draft.report && <span className="checked"/>}
         </button>
@@ -381,13 +423,13 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
       </div>
     </header>
 
-    <nav className="mode" aria-label={t("Workspace")}>
+    <nav className="mode" inert={assistantBusy} aria-label={t("Workspace")}>
       <button aria-pressed={!preview} onClick={() => { setPreview(false); setStyleTab(null); }}><PenLine size={15}/>Markdown</button>
-      <button aria-pressed={preview} onClick={() => { setAssistant(false); if (practice) practice.advance(); else setPreview(true); }}><Eye size={16}/>{t("Preview")}</button>
-      <button className="writer-btn" onClick={() => setPanel("write")}><Sparkles size={15}/>{t("AI Writer")}</button>
+      <button aria-pressed={preview} onClick={() => { if (practice) practice.advance(); else setPreview(true); }}><Eye size={16}/>{t("Preview")}</button>
+      <button className="writer-btn" aria-expanded={assistantOpen} aria-controls={assistantOpen ? "assistant-sidebar" : undefined} onClick={() => openAssistant()}><Sparkles size={15}/>{t("AI Assistant")}</button>
     </nav>
     <div className="work-area">
-      {!practice && (sidebar.pinned || sidebar.drawer) && <DraftSidebar key={draft.id}
+      {!practice && (sidebar.pinned || sidebar.drawer) && <DraftSidebar disabled={assistantBusy} key={draft.id}
         {...{drafts, select, remove, download}} drawer={sidebar.drawer} close={sidebar.close}
         library={key => { sidebar.close(); setSection(key); }}
         create={() => {
@@ -395,9 +437,9 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
           requestAnimationFrame(() => source.current?.querySelector<HTMLInputElement>(".article-title")?.focus());
         }}
         importDraft={() => mdFile.current?.click()}/>}
-      <div className={"split" + (styleTab ? " formatting" : assistant ? " assisting" : "")}>
+      <div inert={assistantOpen && assistantActivity === "editing"} className={"split" + (styleTab ? " formatting" : "")}>
         <section className="editor-pane">
-          <EditorBar viewRef={editor} addImage={() => imageFile.current?.click()} focus={focus} toggleFocus={() => { setStyleTab(null); setAssistant(false); setFocus(!focus); }}/>
+          <EditorBar viewRef={editor} addImage={() => imageFile.current?.click()} focus={focus} toggleFocus={() => { setStyleTab(null); setFocus(!focus); }}/>
           <div className="source scroll" ref={source} onScroll={e => scroll(e, paper.current)}>
             <div className="source-inner">
               <div className="metadata">
@@ -410,6 +452,7 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
                 </div>
               </div>
               <MarkdownEditor key={draft.id + editorEpoch} highlights={highlight ? highlights : undefined} practiceRevision={practice?.revision} viewRef={editor} initial={draft.markdown}
+                onIllustrate={practice ? undefined : ()=>openAssistant(true)}
                 onChange={(markdown, polished) => update({ markdown }, polished)} onImage={file => insertImage(file).catch(err => notify(err.message))}/>
             </div>
           </div>
@@ -457,17 +500,27 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
             </article>
           </div>
         </section>
-        {assistant && <Assistant key={draft.id} title={draft.title} text={article.text} close={() => setAssistant(false)}
-          setTitle={title => update({title},true)} insert={value => {
-            if (editor.current) {
-              update({ versions:remember(draft) });
-              replaceSelection(editor.current, value);
-            }
-            setAssistant(false);
-          }} settings={() => setPanel("settings")}/>}
         {styleTab && <StylePanel {...{draft, update, editor, figure, selectFigure, notify}} tab={styleTab}
           switchTab={setStyleTab} figures={article.figures}/>}
       </div>
+      {!practice && panel && <Dialogs activity={setAssistantActivity} captureSelection={()=>openAssistant(true)} startImages={assistantContext.startImages} selection={assistantContext} insertImages={insertImages}
+        insert={value=>{
+          if (editor.current) {
+            update({versions:remember(draft)});
+            replaceSelection(editor.current,value);
+            setPreview(false);
+            setStyleTab(null);
+            if (matchMedia("(max-width:820px)").matches) setPanel(null);
+          }
+        }} key={panel} {...{draft, panel, update, saveArticle, returnPanel}}
+        close={() => { setReturnPanel(null); setPanel(null); }}
+        open={next => { setReturnPanel(panel); setPanel(next); }}
+        settingsSaved={message => {
+          setPanel(returnPanel);
+          setReturnPanel(null);
+          notify(message);
+        }} pickCover={() => coverFile.current?.click()}
+        text={article.text} copy={() => copyArticle(draft)}/>}
     </div>
     <footer className="status">
       <div className="md-mark"><svg width="20" height="15" viewBox="0 0 24 17" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
@@ -475,10 +528,6 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
       </svg>Markdown</div>
       <i/><span>{words.toLocaleString(locale)}{zh ? " 字" : " words"}</span>
       <span className="reading"><Clock3 size={14}/>{zh ? "约 " + minutes + " 分钟" : minutes + " min read"}</span>
-      <button className="assistant-btn" aria-label={t("Writing assistant")} title={t("Writing assistant")} aria-pressed={assistant}
-        onClick={() => { setStyleTab(null); setPreview(false); setFocus(false); setAssistant(!assistant); }}>
-        <Sparkles size={15}/><span>{t("Assistant")}</span>
-      </button>
       {highlights && highlights.size > 0 && <button className="marks-btn" aria-label={t("Highlight flagged paragraphs")}
         title={t("Highlight flagged paragraphs")} aria-pressed={highlight} onClick={() => setHighlight(!highlight)}>AI · {highlights.size}</button>}
       <button className="sync" aria-pressed={sync} onClick={() => setSync(!sync)}>
@@ -486,7 +535,7 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
       </button>
       <button className="night" onClick={toggleDark} title={t(dark ? "Light mode" : "Dark mode")}
         aria-label={t(dark ? "Light mode" : "Dark mode")}>{dark ? <Sun size={16}/> : <Moon size={16}/>}</button>
-      <button className="guide-link" onClick={() => { cancelPolish(editor.current); openGuide(); }} title={t("Getting started")} aria-label={t("Getting started")}>
+      <button disabled={assistantBusy} className="guide-link" onClick={() => { cancelPolish(editor.current); openGuide(); }} title={t("Getting started")} aria-label={t("Getting started")}>
         <CircleHelp size={15}/><span>{t("Getting started")}</span>
       </button>
     </footer>
@@ -518,14 +567,5 @@ function Workspace({ dark, toggleDark, preference, setPreference, openGuide, pra
           view.focus();
         });
       }}/>}
-    {!practice && panel && <Dialogs writingSettings={assistant} key={panel} {...{draft, panel, update, saveArticle}}
-      close={() => { returnPanel.current = null; setPanel(null); }}
-      open={next => { returnPanel.current = panel; setPanel(next); }}
-      settingsSaved={message => {
-        setPanel(returnPanel.current);
-        returnPanel.current = null;
-        notify(message);
-      }} pickCover={() => coverFile.current?.click()}
-      text={article.text} copy={() => copyArticle(draft)}/>}
   </main>;
 }

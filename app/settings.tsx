@@ -3,15 +3,23 @@
 import { useState } from "react";
 import Models, { useModelCatalog } from "./models";
 import { useLanguage } from "./language";
-import { ArrowUpRight, Eye, EyeOff, HardDrive, Save, Sparkles, Trash2 } from "lucide-react";
+import { ArrowUpRight, Eye, EyeOff, HardDrive, ImagePlus, MessagesSquare, Save, ScanText, Sparkles, TextCursorInput, Trash2 } from "lucide-react";
 import { defaults, defaultGateway, switchAccount, type StudioSettings } from "@/lib/settings";
-import { names, providers, tencent, type Provider, type Account } from "@/lib/providers";
+import { names, providers, tencent, zai, type Provider, type Account, type WriterSettings } from "@/lib/providers";
+
+const tabs = [
+  ["wechat", "WeChat Official API", MessagesSquare],
+  ["zhuque", "Zhuque", ScanText],
+  ["writing", "Text to Text API", TextCursorInput],
+  ["images", "Text to Image API", ImagePlus],
+] as const;
+export type SettingsTab = typeof tabs[number][0];
 
 type Props = {
   initial: StudioSettings;
   onSave: (settings: StudioSettings | null) => void;
   readError: boolean;
-  initialTab?: "writing" | "integrations";
+  initialTab?: SettingsTab;
 };
 
 function Secret({ label, value, change, placeholder }: {
@@ -30,16 +38,56 @@ function Secret({ label, value, change, placeholder }: {
   </div>;
 }
 
-export function ProviderChoice({ value, select }: { value: Provider; select: (id: Provider) => void }) {
+function ModelSettings({ value, images, change }: {
+  value: WriterSettings; images: boolean; change: (value: WriterSettings) => void;
+}) {
   const { t } = useLanguage();
-  return <label>{t("Provider")}
-    <select aria-label={t("Provider")} value={value} onChange={e => select(e.target.value as Provider)}>
-      {providers.map(id => <option key={id} value={id}>{t(names[id])}</option>)}
-    </select>
-  </label>;
+  const { provider, accounts } = value;
+  const account = accounts[provider];
+  const catalog = useModelCatalog(value, account.model, true, 500, images);
+  const endpoints = provider === "tencent" ? tencent.slice(0, images ? 2 : 3) : provider === "zai" ? zai : [];
+  const regions = provider === "tencent" ? ["TokenHub · Guangzhou", "TokenHub · Singapore", "Hunyuan (legacy)"]
+    : ["Zhipu · Mainland China", "Z.AI · International"];
+  const label = images ? "Image provider" : "Provider";
+  const baseLabel = images ? "Image API base URL" : "API base URL";
+  function update(patch: Partial<Account>) {
+    change({ provider, accounts: { ...accounts, [provider]: { ...account, ...patch } } });
+  }
+  function changeBase(base: string) {
+    update({ base, key: "", model: "" });
+  }
+  return <section>
+    <label>{t(label)}
+      <select aria-label={t(label)} value={provider} onChange={e => change({...value, provider:e.target.value as Provider})}>
+        {providers.map(id => <option key={id} value={id}>
+          {t(names[id])}{images && id === "anthropic" && " · " + t("Vector illustrations")}
+        </option>)}
+      </select>
+    </label>
+    {!!endpoints.length && <label>{t("Endpoint")}
+      <select aria-label={t("Endpoint")} value={account.base} onChange={e => changeBase(e.target.value)}>
+        {endpoints.map((url,i) => <option key={url} value={url}>{t(regions[i])}</option>)}
+      </select>
+    </label>}
+    {(provider === "custom" || provider === "qwen") && <label>{t(baseLabel)}
+      <input type="text" aria-label={t(baseLabel)} autoCapitalize="none" spellCheck={false} maxLength={512}
+        placeholder="https://example.com/v1" value={account.base} onChange={e => changeBase(e.target.value)}/>
+    </label>}
+    {provider === "custom" && <p className="muted">{t(images
+      ? "The browser calls /models and /images/generations directly. Enable CORS and choose an image model. Private model lists can include text models."
+      : "OpenAI-compatible API. This browser connects directly to /models and /chat/completions. Allow this site in CORS. Use HTTPS or HTTP on localhost.")}</p>}
+    {provider === "qwen" && <p className="muted">{t("Use the DashScope or Model Studio workspace URL for the region of your key.")}</p>}
+    {provider === "byte" && <p className="muted">{t("Use a Volcengine Ark API key for the Beijing region.")}</p>}
+    {provider === "anthropic" && images && <p className="muted">{t("Claude writes vector drawing instructions. Your browser renders them as an illustration. Text token charges apply.")}</p>}
+    <Secret key={provider + account.base} label={images ? "Image API key" : "Writing API key"}
+      placeholder={provider === "custom" ? "Optional" : "API key"}
+      value={account.key} change={key => update({key})}/>
+    <Models label={images ? "Image model" : "Default model"} catalog={catalog} change={model => update({model})}/>
+    <p className="muted">{t("Text and image settings are saved separately for each provider. Changing an endpoint clears its key and model.")}</p>
+  </section>;
 }
 
-export default function SettingsForm({ initial, onSave, readError, initialTab = "integrations" }: Props) {
+export default function SettingsForm({ initial, onSave, readError, initialTab = "wechat" }: Props) {
   const { t, zh } = useLanguage();
   const [value, setValue] = useState(initial);
   const [confirm, setConfirm] = useState(false);
@@ -48,25 +96,15 @@ export default function SettingsForm({ initial, onSave, readError, initialTab = 
   const [tab, setTab] = useState(initialTab);
   const canClear = readError || Object.keys(defaults).some(key =>
     JSON.stringify(initial[key as keyof StudioSettings]) !== JSON.stringify(defaults[key as keyof StudioSettings]));
-  const { writer } = value;
-  const { provider, accounts } = writer;
-  const account = accounts[provider];
-  const catalog = useModelCatalog(writer, account.model, tab === "writing", 500);
   function change(patch: Partial<StudioSettings>) {
     setValue(current => ({ ...current, ...patch }));
     setConfirm(false);
     setAccountError("");
     setRemoving(false);
   }
-  function updateAccount(patch: Partial<Account>) {
-    change({ writer: { provider, accounts: { ...accounts, [provider]: { ...account, ...patch } } } });
-  }
   function chooseAccount(index:number, remove = false) {
     try { change(switchAccount(value,index,remove)); }
     catch (error) { if (error instanceof Error) setAccountError(error.message); }
-  }
-  function changeBase(base: string) {
-    updateAccount({ base, key: "", model: "" });
   }
 
   return <form className="settings-form" autoComplete="off" onSubmit={e => { e.preventDefault(); onSave(value); }}>
@@ -75,28 +113,14 @@ export default function SettingsForm({ initial, onSave, readError, initialTab = 
     </div>
     {readError && <p className="error" role="alert">{t("Could not read saved settings. Save again or clear them. Your articles are separate.")}</p>}
     <div className="settings-tabs">
-      <button type="button" aria-pressed={tab === "integrations"} onClick={() => setTab("integrations")}>{t("Zhuque & WeChat")}</button>
-      <button type="button" aria-pressed={tab === "writing"} onClick={() => setTab("writing")}>{t("Writing APIs")}</button>
+      {tabs.map(([id, label, Icon]) => <button type="button" key={id} aria-pressed={tab === id}
+        onClick={() => { setTab(id); setConfirm(false); setRemoving(false); }}>
+        <Icon size={16}/>{t(label)}
+      </button>)}
     </div>
-    {tab === "writing" ? <section>
-      <ProviderChoice value={provider} select={provider => change({ writer: { ...writer, provider } })}/>
-      {provider === "tencent" && <label>{t("Endpoint")}
-        <select aria-label={t("Endpoint")} value={account.base} onChange={e => changeBase(e.target.value)}>
-          {tencent.map((url,i) => <option key={url} value={url}>{t(["TokenHub · Guangzhou", "TokenHub · Singapore", "Hunyuan (legacy)"][i])}</option>)}
-        </select>
-      </label>}
-      {(provider === "custom" || provider === "qwen") && <label>{t("API base URL")}
-        <input type="text" autoCapitalize="none" spellCheck={false} maxLength={512} placeholder="https://example.com/v1"
-          value={account.base} onChange={e => changeBase(e.target.value)}/>
-      </label>}
-      {provider === "custom" && <p className="muted">{t("OpenAI-compatible API. This browser connects directly to /models and /chat/completions. Allow this site in CORS. Use HTTPS or HTTP on localhost.")}</p>}
-      {provider === "qwen" && <p className="muted">{t("Use the DashScope or Model Studio workspace URL for the region of your key.")}</p>}
-      <Secret key={provider} label="Writing API key" placeholder={provider === "custom" ? "Optional" : "API key"}
-        value={account.key} change={key => updateAccount({ key })}/>
-      <Models label="Default model" catalog={catalog} change={model => updateAccount({ model })}/>
-      <p className="muted">{t("Switch providers to add more keys. Changing an endpoint clears its key and model.")}</p>
-    </section> : <>
-    <section>
+    {tab === "writing" && <ModelSettings key={tab} images={false} value={value.writer} change={writer => change({writer})}/>}
+    {tab === "images" && <ModelSettings key={tab} images value={value.images} change={images => change({images})}/>}
+    {tab === "zhuque" && <section>
       <div className="service">
         <h3><Sparkles size={17}/>{t("Zhuque AI Check")}</h3>
         <a href={zh ? "https://edgeone.ai/zh/document/220768452149075968" : "https://edgeone.ai/document/220768452149075968"} target="_blank" rel="noreferrer">{t("Get API key")} <ArrowUpRight size={13}/></a>
@@ -106,9 +130,8 @@ export default function SettingsForm({ initial, onSave, readError, initialTab = 
         <input type="text" maxLength={300} autoCapitalize="none" spellCheck={false} placeholder={defaultGateway}
           value={value.gateway} onChange={e => change({ gateway: e.target.value })}/>
       </label>
-    </section>
-    <hr/>
-    <section>
+    </section>}
+    {tab === "wechat" && <section>
       <div className="service">
         <h3>{t("WeChat Official Account")}</h3>
         <a href="https://mp.weixin.qq.com/" target="_blank" rel="noreferrer">{t("Dashboard")} <ArrowUpRight size={13}/></a>
@@ -149,8 +172,7 @@ export default function SettingsForm({ initial, onSave, readError, initialTab = 
         <input type="checkbox" checked={value.allowPublish} onChange={e => change({allowPublish: e.target.checked})}/>
         {t("Allow publishing after confirmation")}
       </label>
-    </section>
-    </>}
+    </section>}
     <div className="settings-actions">
       {confirm ? <>
         <span>{t("Clear keys and keep all articles?")}</span>

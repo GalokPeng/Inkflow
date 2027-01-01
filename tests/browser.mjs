@@ -155,6 +155,7 @@ try {
   await click("Zhuque AI Check");
   await click("Open settings");
   await field("Zhuque API key").fill(key);
+  await click("WeChat Official API");
   await field("WeChat AppID").fill(id);
   await click("Save settings");
   await page.locator("dialog").getByRole("alert").waitFor();
@@ -167,9 +168,11 @@ try {
   assert.deepEqual(calls, []);
   await page.reload();
   await click("Settings");
+  await click("Zhuque");
   await field("Zhuque API key").waitFor();
   assert.equal(await field("Zhuque API key").inputValue(), key);
   assert.equal(await field("Zhuque API key").getAttribute("type"), "password");
+  await click("WeChat Official API");
   assert.equal(await field("WeChat AppID").inputValue(), id);
   assert.equal(await field("WeChat AppSecret").inputValue(), secret);
   assert.equal(await field("Default cover media ID").inputValue(), "fallback-id");
@@ -205,6 +208,7 @@ try {
   await other.getByLabel("文章标题").waitFor({timeout:6000});
   assert.equal(await other.getByLabel("文章标题").inputValue(),"在湖边，学会慢下来");
   await choose("设置");
+  await choose("朱雀");
   await other.getByLabel("朱雀 API 密钥", { exact:true }).waitFor();
   await choose("关闭");
   await choose("语言");
@@ -214,10 +218,11 @@ try {
   await other.getByLabel("Article title").waitFor({timeout:6000});
   assert.equal(await other.getByLabel("Article title").inputValue(),"在湖边，学会慢下来");
   await other.getByRole("button", {name:"Settings", exact:true}).click();
+  assert.equal(await other.getByLabel("WeChat AppID").inputValue(), "");
+  await other.getByRole("button", {name:"Zhuque", exact:true}).click();
   const otherKey = other.getByLabel("Zhuque API key", { exact:true });
   await otherKey.waitFor();
   assert.equal(await otherKey.inputValue(), "");
-  assert.equal(await other.getByLabel("WeChat AppID").inputValue(), "");
   await other.getByRole("button", {name:"Close",exact:true}).click();
   await other.getByRole("button", {name:"My drafts"}).click();
   assert.equal(await other.locator(".select-draft").count(),1);
@@ -272,8 +277,10 @@ try {
   await waitClosed();
   await page.reload();
   await click("Settings");
+  await click("Zhuque");
   await field("Zhuque API key").waitFor();
   assert.equal(await field("Zhuque API key").inputValue(), "");
+  await click("WeChat Official API");
   assert.equal(await field("WeChat AppSecret").inputValue(), "");
   await close();
   await sidebar.waitFor();

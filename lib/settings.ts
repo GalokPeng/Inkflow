@@ -1,4 +1,4 @@
-import { defaultWriter, normalizeWriter, type WriterSettings } from "./providers";
+import { defaultWriter, normalizeWriter, type WriterSettings, tencent } from "./providers";
 
 export const defaultGateway = "ai-gateway.edgeone.link";
 
@@ -9,8 +9,19 @@ export type WeChatProfile = WeChatAccount & {
   allowPublish: boolean;
 };
 
+export type ImageSettings = WriterSettings;
+export const defaultImages: ImageSettings = structuredClone(defaultWriter);
+
+function normalizeImages(images:ImageSettings = defaultImages):ImageSettings {
+  // Older profiles only have OpenAI and custom image accounts.
+  const settings = normalizeWriter(images, true);
+  if (settings.accounts.tencent.base === tencent[2]) throw new Error("Choose a TokenHub image endpoint.");
+  return settings;
+}
+
 export type StudioSettings = WeChatProfile & {
   writer: WriterSettings;
+  images: ImageSettings;
   gateway: string;
   apiKey: string;
   extraAccounts?: WeChatProfile[];
@@ -22,6 +33,7 @@ export const defaults: StudioSettings = {
   extraAccounts:[],
   accountName:"",
   writer: defaultWriter,
+  images: defaultImages,
   gateway: defaultGateway,
   apiKey: "",
   appId: "",
@@ -75,5 +87,5 @@ export function normalize(input: StudioSettings): StudioSettings {
     if (!other.appId || ids.has(other.appId)) throw new Error("Each account needs a different AppID.");
     ids.add(other.appId);
   }
-  return { writer: normalizeWriter(input.writer), gateway, apiKey, ...active, extraAccounts };
+  return { writer: normalizeWriter(input.writer), images:normalizeImages(input.images), gateway, apiKey, ...active, extraAccounts };
 }

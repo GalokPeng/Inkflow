@@ -2,9 +2,11 @@ import { api, pushToDrafts } from "./browser";
 import type { Brief } from "./providers";
 import type { StudioSettings } from "./settings";
 import type { Delivery, Draft, Report } from "./types";
+import { imagesConfigured, illustrateOpening } from "./illustrations";
 import { writeArticle } from "./writing-client";
 
 export type Step = "write" | "check" | "draft" | "publish" | "status";
+type Progress = Step | "illustrate";
 export type Automation = { enabled: boolean; maxAI: number };
 export const manual: Automation = { enabled: false, maxAI: 100 };
 
@@ -23,7 +25,8 @@ type Options = {
   brief: Brief;
   automation: Automation;
   signal: AbortSignal;
-  progress: (step: Step, detail?: string) => void;
+  illustrate?: boolean;
+  progress: (step: Progress, detail?: string) => void;
   checkpoint: (draft: Draft) => Promise<void>;
 };
 
@@ -50,11 +53,18 @@ export async function runWorkflow(options: Options) {
   }
   if (start === "write") {
     signal.throwIfAborted();
+    if (options.illustrate && !imagesConfigured(settings.images)) throw new Error("Set up the image API in Settings.");
     progress("write");
     const article = await writeArticle(settings.writer, brief, signal);
     signal.throwIfAborted();
     current = { ...current, ...article, updated: Date.now(), delivery: undefined, report: undefined };
     await checkpoint(current);
+    if (options.illustrate) {
+      signal.throwIfAborted();
+      progress("illustrate");
+      current = await illustrateOpening(current,settings.images,signal,brief.language === "zh");
+      await checkpoint(current);
+    }
     if (!auto) return;
   }
   if (auto || start === "check") {

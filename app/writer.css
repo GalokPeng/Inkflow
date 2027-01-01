@@ -1,9 +1,13 @@
 .btn.writer-btn { color:var(--dark-green); background:#eef9f4; border-color:#c9e8db }
 .btn.writer-btn:hover:enabled { background:#dff5ec; border-color:#b4e1cf }
 .mode .writer-btn { margin-left:auto; color:var(--dark-green); font-weight:600 }
-.dialog.write { width:min(578px,calc(100% - 28px)); max-height:94dvh }
 .dialog select { font:inherit; font-weight:400; background:white; width:100%; height:39px; color:var(--ink); border:1px solid #dbe1e1; border-radius:8px; margin-top:8px; padding:0 8px; outline-color:var(--green); text-overflow:ellipsis }
-.settings-tabs { display:grid; grid-template-columns:1fr 1fr; padding:4px; background:var(--wash); border-radius:9px }
+.settings-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; padding:4px; background:var(--wash); border-radius:9px }
+.settings-form .settings-tabs button { display:flex; gap:8px; align-items:center; padding-inline:12px; text-align:left; border-radius:6px }
+.settings-form .settings-tabs button svg { flex-shrink:0 }
+@media (hover:hover) {
+  .settings-form .settings-tabs button:hover { color:var(--dark-green) }
+}
 .settings-tabs button { padding:8px 0; font-size:13px; color:#5c6873 }
 .settings-tabs button[aria-pressed=true] { background:white; color:var(--dark-green); border-radius:6px; box-shadow:0 1px 3px #1a2c3320; font-weight:620 }
 .workflow { list-style:none; padding:12px; margin:0; display:flex; background:#f5f8f7; border-radius:10px }
@@ -17,10 +21,9 @@
 .writer-meta,.writer-cover,.writing-progress,.model-picker { display:flex; align-items:center; gap:5px }
 .writer-meta { justify-content:space-between; color:#64717a; font-size:12.5px }
 .writer-meta .link { gap:5px }
-.write .back { align-self:flex-start; font-size:13px }
+.dialog .back { align-self:flex-start; font-size:13px }
 .writer-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.25fr); gap:14px }
 .writer-grid label,.models { min-width:0 }
-.writer-grid .connect { margin-top:24px; color:var(--dark-green) }
 .model-picker { align-items:end }
 .model-picker label { flex:1; min-width:0 }
 .model-picker select:disabled { color:var(--soft); background:#f7f9fa; opacity:1 }
@@ -37,7 +40,7 @@
 .review pre { font:13px/1.65 "IBM Plex Mono",monospace; white-space:pre-wrap; overflow:auto; overflow-wrap:anywhere; max-height:210px; background:var(--wash); padding:12px; margin:10px 0 0; border-radius:8px }
 .automation { border-radius:10px; border:1px solid var(--line); padding:12px 14px }
 .automation.enabled { border-color:#eaca9b; background:#fffaf1 }
-.automation label { display:flex; align-items:center; gap:6px; cursor:pointer }
+.dialog .automation label { display:flex; align-items:center; gap:6px; cursor:pointer }
 .automation p { font-size:12px; margin-top:5px; color:#616d76 }
 .automation input[role=switch] { appearance:none; margin:0 0 0 auto; width:34px; padding:3px; height:20px; border:0; border-radius:12px; background:#b3bec4; cursor:pointer }
 .automation input[role=switch]::after { content:""; display:block; height:14px; width:14px; background:white; border-radius:50%; transition:transform .16s }
@@ -61,7 +64,6 @@
   .mode { padding-inline:13px; gap:14px }
   .mode button { gap:5px }
   .writer-grid { gap:10px; grid-template-columns:minmax(0,1fr) }
-  .writer-grid .connect { margin-top:0 }
   .article-options { grid-template-columns:repeat(2,minmax(0,1fr)) }
   .writer-cover { grid-column:1/-1; min-height:26px }
   .writer-cover .plain { padding-inline:0 8px; height:26px }
@@ -74,4 +76,34 @@
   .mode { gap:10px; padding-inline:10px }
   .mode button { font-size:12px }
   .mode .writer-btn svg { display:none }
+}
+.assistant-section:not([hidden]),.image-tool { display:flex; flex-direction:column; gap:14px; min-width:0 }
+.assistant-tabs { grid-template-columns:repeat(4,minmax(0,1fr)) }
+.assistant-tabs button { gap:6px; min-height:34px }
+.assistant-thread { max-height:37dvh; overflow:auto; overflow-wrap:anywhere; scrollbar-width:thin }
+.assistant-thread p { white-space:pre-wrap; margin-bottom:9px }
+.assistant-thread .question { margin:12px 0; background:var(--wash); padding:12px 14px; border-radius:12px }
+.assistant-thread .link { font-size:13px }
+.assistant footer { border-top:1px solid var(--line); padding-top:12px; display:grid; gap:10px }
+.assistant footer small,.image-tool small { line-height:1.5 }
+.assistant footer textarea { margin:0; max-height:22vh }
+.assistant .suggestion { border:1px solid var(--line); border-radius:8px; text-align:left; padding:13px; margin:8px 0 0; width:100%; white-space:normal; justify-content:start; line-height:1.5 }
+.assistant .suggestion:hover,.assistant .suggestion[aria-pressed=true] { border-color:var(--green); background:var(--wash); color:var(--dark-green) }
+.writer-meta span,.provider-info { overflow-wrap:anywhere }
+.provider-info { margin-top:-6px; font-size:12.5px; color:var(--dark-green) }
+.writer-form .illustrate-opening,.paragraphs label { display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:500; line-height:1.5 }
+.illustrate-opening input[type=checkbox],.paragraphs input[type=checkbox] { width:16px; height:16px; flex:none; margin:0; padding:0; accent-color:var(--green); cursor:pointer }
+.paragraphs { max-height:30dvh; overflow-y:auto; border:1px solid var(--line); border-radius:10px; scrollbar-width:thin }
+.paragraphs label { padding:11px 12px; border-bottom:1px solid var(--line) }
+.paragraphs label:last-child { border-bottom:0 }
+.paragraphs label:hover,.paragraphs label:has(:checked) { background:var(--wash); color:var(--dark-green) }
+.paragraphs span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; overflow-wrap:anywhere }
+.paragraphs label:has(:checked) span { display:block }
+.image-tool .placement { float:none; display:block; margin-top:5px }
+.image-tool textarea { display:block }
+.image-tool .error { margin-top:0 }
+@media(max-width:460px) {
+  .assistant-tabs svg { display:none }
+  .settings-tabs button { font-size:12px; white-space:normal; line-height:1.35 }
+  .settings-form .settings-tabs button { gap:5px; padding-inline:6px }
 }
