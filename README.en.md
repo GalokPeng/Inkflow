@@ -1,12 +1,21 @@
-# Inkflow · Markdown editor for WeChat Official Accounts
+<h1 align="center">
+  <a href="docs/inkflow.png"><img src="app/icon.svg" width="96" height="96" alt="Inkflow logo"></a><br>
+  Inkflow
+</h1>
 
-[简体中文](README.md) · **English**　｜　**2.0 development preview**
-
-Write in Markdown and see how an article will look on a phone or desktop. Copy the formatted text into WeChat, or connect a writing model, Tencent Zhuque and your Official Account to draft, revise, check and publish from the editor.
-
-**No signup or `.env` file required.** Drafts and settings live in your browser. You review each step by default. Public publishing and full automation both start disabled.
+<p align="center"><strong>Markdown editor for WeChat Official Accounts</strong></p>
+<p align="center">
+  <a href="README.md">简体中文</a> · <strong>English</strong>
+  &nbsp; | &nbsp; 2.0&nbsp;dev&nbsp;preview · <a href="LICENSE">MIT</a>
+</p>
+<p align="center">
+  Preview your article as you write and copy the formatted text into WeChat.<br>
+  Connect your writing model, Tencent Zhuque and your Official Account to draft, revise, check and publish in one place.
+</p>
 
 ![Inkflow with local drafts on the left, Markdown in the center and a live WeChat preview on the right](docs/editor-en-US.png)
+
+**No signup or `.env` file required.** Drafts and settings live in your browser. You review each step by default. Public publishing and full automation both start disabled.
 
 [Quick start](#quick-start) · [Editing and formatting](#editing-and-formatting) · [AI writing](#ai-writing) · [Detection and publishing](#detection-and-publishing) · [Backups and privacy](#backups-and-privacy) · [Deployment and development](#deployment-and-development) · [Acknowledgements](#acknowledgements)
 
@@ -118,6 +127,10 @@ If WeChat requires an IP allowlist, add the server’s outbound IP. Check whethe
 Browser tests simulate the external services and default to `http://127.0.0.1:3000`. Override the test URL and browser path with `STUDIO_URL` and `CHROME_PATH`. The tests never publish a real article.
 
 Explore [app](app) for the interface and API routes, [lib](lib) for formatting, storage and service integrations, and [tests](tests) for regression coverage. See [Morning on the lake](docs/sample-art.md) for the sample illustration and prompt.
+
+## License
+
+Inkflow is licensed under the [MIT License](LICENSE). Copyright © 2027 GalokPeng.
 
 ## Acknowledgements
 

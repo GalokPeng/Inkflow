@@ -1,12 +1,21 @@
-# Inkflow · 微信公众号 Markdown 编辑器
+<h1 align="center">
+  <a href="docs/inkflow.png"><img src="app/icon.svg" width="96" height="96" alt="Inkflow 标志"></a><br>
+  Inkflow
+</h1>
 
-**简体中文** · [English](README.en.md)　｜　**2.0 开发预览**
-
-用 Markdown 写公众号文章，实时查看手机和桌面排版。可以直接复制排版好的正文，也可以接入自己的写作模型、腾讯朱雀和微信公众号，在同一个页面完成起草、润色、检测和发布。
-
-**无需注册，也无需配置 `.env`。** 草稿和设置保存在当前浏览器。默认逐步确认，公开发布和全自动模式均默认关闭。
+<p align="center"><strong>微信公众号 Markdown 编辑器</strong></p>
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+  &nbsp; | &nbsp; 2.0 开发预览 · <a href="LICENSE">MIT 许可证</a>
+</p>
+<p align="center">
+  写作时实时预览公众号排版，一键复制到微信。<br>
+  接入自己的写作模型、腾讯朱雀和公众号，即可在同一页面起草、润色、检测和发布。
+</p>
 
 ![Inkflow 中文界面，左侧为本地草稿，中间为 Markdown 编辑区，右侧为公众号预览](docs/editor-zh-CN.png)
+
+**无需注册，也无需配置 `.env`。** 草稿和设置保存在当前浏览器。默认逐步确认，公开发布和全自动模式均默认关闭。
 
 [快速开始](#快速开始) · [编辑与排版](#编辑与排版) · [AI 写作](#ai-写作) · [检测与发布](#检测与发布) · [备份与隐私](#备份与隐私) · [部署与开发](#部署与开发) · [鸣谢](#鸣谢)
 
@@ -118,6 +127,10 @@ npm run dev
 浏览器测试模拟外部服务，默认连接 `http://127.0.0.1:3000`，可通过 `STUDIO_URL` 和 `CHROME_PATH` 指定测试地址与浏览器路径。测试不会发布真实文章。
 
 界面和 API 路由位于 [app](app)，排版、存储和服务调用位于 [lib](lib)，回归测试位于 [tests](tests)。示例插画的生成说明见[湖上的清晨](docs/sample-art.md)。
+
+## 许可证
+
+Inkflow 采用 [MIT 许可证](LICENSE)。Copyright © 2027 GalokPeng.
 
 ## 鸣谢
 

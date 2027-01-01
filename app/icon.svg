@@ -1,5 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none">
-  <rect width="40" height="40" rx="11" fill="#07966a"/>
-  <path d="M9 26C10.5 14 18 8 32 7.5c-.9 4.7-2.4 8.7-4.8 11.8l-6.8 2.3 4.6.2c-3.7 3.7-8.4 5.2-13 5.2 2.3-5.2 7-10 12.8-14C17.4 16 11.8 22.3 9 26Z" fill="white"/>
-  <path d="M8.5 31c2.1-6.9 7.7-12.2 12-15.2" stroke="white" stroke-width="2" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" fill="none">
+  <title>Inkflow</title>
+  <defs>
+    <linearGradient id="jade" x1="13" y1="0" x2="77" y2="96" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#0CB88B"/>
+      <stop offset="1" stop-color="#006957"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#jade)" d="M48 0C66 0 75 0 82 4Q88 7 92 14C96 21 96 30 96 48S96 75 92 82Q89 88 82 92C75 96 66 96 48 96S21 96 14 92Q7 88 4 82C0 75 0 66 0 48S0 21 4 14Q7 7 14 4C21 0 30 0 48 0Z"/>
+  <path fill="#fff" d="M15 70C24 43 21 19 74 14C73 33 67 47 55 52C46 56 41 53 28 63L41 49A6.708 6.708 0 1 0 38 46Z"/>
+  <path fill="#AAFFDC" d="M21 77C44 45 62 78 83 47C70 87 46 64 21 77Z"/>
 </svg>
